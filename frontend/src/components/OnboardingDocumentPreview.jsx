@@ -210,15 +210,13 @@ export default function OnboardingDocumentPreview({
                       <thead>
                         <tr>
                           <th>Service / deliverable</th>
-                          <th style={{ width: '160px' }}>Qty / frequency</th>
-                          <th className="right" style={{ width: '130px' }}>Amount (INR)</th>
+                          <th className="right" style={{ width: '140px' }}>Amount (INR)</th>
                         </tr>
                       </thead>
                       <tbody>
                         {(doc.items || []).map((row, idx) => (
                           <tr key={idx}>
                             <td>{row.service}</td>
-                            <td>{row.qtyFreq}</td>
                             <td className="right">{row.amount ? formatMoney(row.amount, 'INR') : ''}</td>
                           </tr>
                         ))}
@@ -274,7 +272,7 @@ export default function OnboardingDocumentPreview({
                       <thead>
                         <tr>
                           <th>Deliverable / milestone</th>
-                          <th style={{ width: '130px' }}>Phase / qty</th>
+                          <th style={{ width: '130px' }}>Phase / Timeline</th>
                           <th style={{ width: '185px' }}>Notes / specs</th>
                         </tr>
                       </thead>

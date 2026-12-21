@@ -356,13 +356,6 @@ export default function OnboardingEditorPanel({
                   </div>
                   <div className="form-row">
                     <input
-                      type="text"
-                      className="input-field"
-                      placeholder="Qty / frequency"
-                      value={row.qtyFreq}
-                      onChange={(e) => updateArrayItem('items', idx, 'qtyFreq', e.target.value)}
-                    />
-                    <input
                       type="number"
                       className="input-field"
                       placeholder="Amount (INR)"
@@ -502,7 +495,7 @@ export default function OnboardingEditorPanel({
                     <input
                       type="text"
                       className="input-field"
-                      placeholder="Phase / qty"
+                      placeholder="Phase / timeline"
                       value={row.qtyMonth}
                       onChange={(e) => updateArrayItem('deliverables', idx, 'qtyMonth', e.target.value)}
                     />

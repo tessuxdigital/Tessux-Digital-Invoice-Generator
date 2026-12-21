@@ -23,7 +23,7 @@ export const QUOTATION_PURPOSES = [
     subject: 'Corporate Event Production & AV Quotation',
     presets: [
       { title: 'End-to-End Event Production & Staging', desc: 'Venue coordination, stage fabrication, show calling & crew direction', unit: 'Event', qty: 1, rate: 150000 },
-      { title: 'Audio-Visual Sound, LED Wall & Lighting', desc: 'Line-array sound, wireless mics, LED backdrop & live operator', unit: 'Days', qty: 2, rate: 65000 },
+      { title: 'Audio-Visual Sound, LED Wall & Lighting', desc: 'Line-array sound, wireless mics, LED backdrop & live operator', unit: 'Fixed', qty: 1, rate: 130000 },
       { title: 'Event Branding, Badges & Stage Graphics', desc: '3D backdrop visuals, standees, ID badges & motion loops', unit: 'Fixed', qty: 1, rate: 35000 }
     ]
   },
@@ -33,7 +33,7 @@ export const QUOTATION_PURPOSES = [
     subject: 'Brand Identity, Design & Print Quotation',
     presets: [
       { title: 'Brand Identity & Logo System', desc: 'Primary/secondary logos, color palette, typography & brand book', unit: 'Fixed', qty: 1, rate: 35000 },
-      { title: 'Packaging & Product Label Design', desc: 'Print-ready dielines, 3D mockups & CMYK production files', unit: 'SKUs', qty: 3, rate: 8000 },
+      { title: 'Packaging & Product Label Design', desc: 'Print-ready dielines, 3D mockups & CMYK production files', unit: 'Fixed', qty: 1, rate: 24000 },
       { title: 'Corporate Brochure & Company Profile', desc: 'Editorial layout, copy refinement & print-ready PDF', unit: 'Fixed', qty: 1, rate: 18000 }
     ]
   },
@@ -44,7 +44,7 @@ export const QUOTATION_PURPOSES = [
     presets: [
       { title: 'Commercial Product / Brand Shoot', desc: 'Full-day studio/on-location shoot with lighting & camera crew', unit: 'Days', qty: 1, rate: 45000 },
       { title: 'Corporate Brand Film & Color Grading', desc: '4K editing, motion titles, sound design & licensed BGM', unit: 'Fixed', qty: 1, rate: 30000 },
-      { title: 'Short-Form Reels / Ad Cutdowns', desc: 'Vertical 9:16 social edits with captions & hooks', unit: 'Reels', qty: 10, rate: 2500 }
+      { title: 'Short-Form Reels / Ad Cutdowns', desc: 'Vertical 9:16 social edits with captions & hooks', unit: 'Fixed', qty: 1, rate: 25000 },
     ]
   },
   {
@@ -53,7 +53,7 @@ export const QUOTATION_PURPOSES = [
     subject: 'Advisory, Audit & Corporate Training Quotation',
     presets: [
       { title: 'Growth & Digital Transformation Audit', desc: 'Full funnel, tech & brand audit with actionable roadmap deck', unit: 'Fixed', qty: 1, rate: 25000 },
-      { title: 'Corporate Team Workshop / Training', desc: 'Interactive hands-on session with training materials & Q&A', unit: 'Sessions', qty: 2, rate: 15000 },
+      { title: 'Corporate Team Workshop / Training', desc: 'Interactive hands-on session with training materials & Q&A', unit: 'Fixed', qty: 1, rate: 30000 },
       { title: 'Retainer Advisory & Fractional Lead', desc: 'Weekly strategy calls & executive guidance', unit: 'Monthly', qty: 1, rate: 40000 }
     ]
   },
@@ -94,7 +94,7 @@ export function createBlankCommonQuotation(profile = DEFAULT_PROFILE, quoteNumbe
     currency: 'INR',
     status: 'draft',
     themeStyle: 'navy',
-    showUnitCol: true,
+    showUnitCol: false,
     showPaymentBlock: true,
 
     fromName: p.name || 'TESSUX DIGITAL PRIVATE LIMITED',

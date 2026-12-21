@@ -39,7 +39,7 @@ export default function InvoicePreview({
   const totals = useMemo(() => computeTotals(invoice), [invoice]);
   const cur = CURRENCIES[invoice.currency] || CURRENCIES.INR;
 
-  const showUnitCol = totals.items.some((item) => item.unitType && item.unitType !== 'none');
+  const showUnitCol = false;
   const showDiscCol = totals.items.some((item) => (parseFloat(item.discount) || 0) > 0);
   const showSacCol = Boolean(invoice.enableSac && totals.items.some((item) => cleanText(item.sac)));
 

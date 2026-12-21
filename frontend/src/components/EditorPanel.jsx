@@ -509,8 +509,7 @@ export default function EditorPanel({
                 const cleanTitle = p.title.replace(/\s*\(.*?\)\s*/g, ' ').replace(/\s+-\s+.*$/, '').trim();
                 return (
                   <button key={idx} type="button" className="pill-btn" onClick={() => onAddPresetItem(p)}>
-                    + {cleanTitle}{' '}
-                    <span style={{ opacity: 0.75, fontSize: '0.68rem' }}>({UNIT_LABELS[p.unitType] || p.unitType})</span>
+                    + {cleanTitle}
                   </button>
                 );
               })}
@@ -554,35 +553,6 @@ export default function EditorPanel({
                       placeholder="998313"
                       value={item.sac || ''}
                       onChange={(e) => onChangeItem(index, 'sac', e.target.value)}
-                    />
-                  </div>
-                  <div className="item-unit-col">
-                    <label className="item-field-label">Billing Unit</label>
-                    <select
-                      className="select-field item-unittype-select"
-                      value={item.unitType || 'none'}
-                      onChange={(e) => onChangeItem(index, 'unitType', e.target.value)}
-                    >
-                      <option value="none">None</option>
-                      <option value="fixed">Fixed Scope</option>
-                      <option value="milestone">Milestone</option>
-                      <option value="month">Monthly</option>
-                      <option value="hours">Hourly</option>
-                      <option value="days">Days</option>
-                      <option value="event">Event</option>
-                      <option value="campaign">Campaign</option>
-                      <option value="units">Qty Units</option>
-                    </select>
-                  </div>
-                  <div className="item-qty-col">
-                    <label className="item-field-label">Duration / Qty</label>
-                    <input
-                      type="number"
-                      step="any"
-                      min="0"
-                      className="input-field item-qty-input"
-                      value={invoice.items[index]?.qty ?? ''}
-                      onChange={(e) => onChangeItem(index, 'qty', e.target.value)}
                     />
                   </div>
                   <div className="item-rate-col">

@@ -219,10 +219,9 @@ export default function QuotationPreview({
                     <tr>
                       <th style={{ width: '32px' }}>#</th>
                       <th>Deliverable &amp; Scope Description</th>
-                      {quote.showUnitCol !== false && <th style={{ width: '105px' }}>Qty / Unit</th>}
-                      <th className="right" style={{ width: '95px' }}>Rate</th>
+                      <th className="right" style={{ width: '100px' }}>Fee / Rate</th>
                       {hasAnyItemDiscount && <th className="right" style={{ width: '58px' }}>Disc</th>}
-                      <th className="right" style={{ width: '108px' }}>Amount</th>
+                      <th className="right" style={{ width: '112px' }}>Amount</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -237,12 +236,6 @@ export default function QuotationPreview({
                             </div>
                           )}
                         </td>
-                        {quote.showUnitCol !== false && (
-                          <td>
-                            {item.qty}
-                            {item.unit ? ` ${item.unit}` : ''}
-                          </td>
-                        )}
                         <td className="right">{formatMoney(item.rate, quote.currency)}</td>
                         {hasAnyItemDiscount && <td className="right">{item.discount > 0 ? `${item.discount}%` : '—'}</td>}
                         <td className="right" style={{ fontWeight: 700 }}>{formatMoney(item.lineTotal, quote.currency)}</td>

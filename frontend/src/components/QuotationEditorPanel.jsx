@@ -422,26 +422,6 @@ export default function QuotationEditorPanel({
             </div>
           </div>
 
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              padding: '8px 12px',
-              background: '#f8fafc',
-              borderRadius: '6px',
-              border: '1px solid #e2e8f0'
-            }}
-          >
-            <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: '0.82rem', fontWeight: 600, color: '#0f172a' }}>
-              <input
-                type="checkbox"
-                checked={quote.showUnitCol !== false}
-                onChange={(e) => onChangeField('showUnitCol', e.target.checked)}
-              />
-              <span>Show Qty / Unit column on Quotation PDF</span>
-            </label>
-          </div>
-
           <div className="line-items-wrapper">
             {totals.items.map((item, idx) => (
               <div key={item.id || idx} className="item-row">
@@ -479,28 +459,7 @@ export default function QuotationEditorPanel({
 
                 <div className="item-row-grid">
                   <div>
-                    <label className="item-field-label">Unit / Freq</label>
-                    <input
-                      type="text"
-                      className="input-field"
-                      value={item.unit || ''}
-                      onChange={(e) => onChangeItem(item.id, 'unit', e.target.value)}
-                      placeholder="Fixed / Days"
-                    />
-                  </div>
-                  <div>
-                    <label className="item-field-label">Qty</label>
-                    <input
-                      type="number"
-                      min="1"
-                      step="1"
-                      className="input-field"
-                      value={item.qty ?? 1}
-                      onChange={(e) => onChangeItem(item.id, 'qty', e.target.value)}
-                    />
-                  </div>
-                  <div>
-                    <label className="item-field-label">Rate ({cur.symbol})</label>
+                    <label className="item-field-label">Fee / Amount ({cur.symbol})</label>
                     <input
                       type="number"
                       min="0"

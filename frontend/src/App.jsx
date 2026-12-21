@@ -514,8 +514,9 @@ export default function App() {
     setMobileView('preview');
     try {
       await saveInvoiceAndPdfToDb({ downloadAfter: false, silent: true });
+      showToast('Invoice & PDF saved to DB! Opening print dialog...', 'success');
     } catch {
-      // allow print even if save fails
+      // allow print even if offline
     }
     setTimeout(() => window.print(), 160);
   };
@@ -823,6 +824,7 @@ export default function App() {
     setMobileView('preview');
     try {
       await saveOnboardingAndPdfToDb({ downloadAfter: false, silent: true });
+      showToast('Onboarding Doc & PDF saved to DB! Opening print dialog...', 'success');
     } catch {
       // allow print
     }
@@ -897,8 +899,8 @@ export default function App() {
         id: `qitem_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         title: preset.title || '',
         desc: preset.desc || '',
-        unit: preset.unit || '',
-        qty: preset.qty || 1,
+        unit: '',
+        qty: 1,
         rate: preset.rate || 0,
         discount: 0
       };
@@ -1052,6 +1054,7 @@ export default function App() {
     setMobileView('preview');
     try {
       await saveQuotationAndPdfToDb({ downloadAfter: false, silent: true });
+      showToast('Quotation & PDF saved to DB! Opening print dialog...', 'success');
     } catch {
       // allow print
     }
@@ -1268,6 +1271,7 @@ export default function App() {
     setMobileView('preview');
     try {
       await saveOfferAndPdfToDb({ downloadAfter: false, silent: true });
+      showToast('Offer Letter & 2-page PDF saved to DB! Opening print dialog...', 'success');
     } catch {
       // allow print
     }
@@ -1361,22 +1365,19 @@ export default function App() {
                   </button>
                   <button
                     type="button"
-                    className="btn btn-secondary btn-sm"
-                    disabled={isSavingPdf}
-                    onClick={() => saveInvoiceAndPdfToDb({ downloadAfter: false })}
-                  >
-                    {isSavingPdf ? 'Saving...' : saveStatus === 'saving' ? 'Saving...' : 'Save + PDF DB'}
-                  </button>
-                  <button
-                    type="button"
                     className="btn btn-primary btn-sm"
                     disabled={isSavingPdf}
                     onClick={() => saveInvoiceAndPdfToDb({ downloadAfter: true })}
                   >
-                    Download PDF
+                    {isSavingPdf ? 'Saving...' : 'Download PDF'}
                   </button>
-                  <button type="button" className="btn btn-accent btn-sm" onClick={handlePrint}>
-                    Print
+                  <button
+                    type="button"
+                    className="btn btn-accent btn-sm"
+                    disabled={isSavingPdf}
+                    onClick={handlePrint}
+                  >
+                    {isSavingPdf ? 'Saving...' : 'Print'}
                   </button>
                 </>
               )}
@@ -1395,22 +1396,19 @@ export default function App() {
                   </button>
                   <button
                     type="button"
-                    className="btn btn-secondary btn-sm"
-                    disabled={isSavingPdf}
-                    onClick={() => saveQuotationAndPdfToDb({ downloadAfter: false })}
-                  >
-                    {isSavingPdf ? 'Saving...' : 'Save + PDF DB'}
-                  </button>
-                  <button
-                    type="button"
                     className="btn btn-primary btn-sm"
                     disabled={isSavingPdf}
                     onClick={() => saveQuotationAndPdfToDb({ downloadAfter: true })}
                   >
-                    Download PDF
+                    {isSavingPdf ? 'Saving...' : 'Download PDF'}
                   </button>
-                  <button type="button" className="btn btn-accent btn-sm" onClick={handlePrintQuotation}>
-                    Print
+                  <button
+                    type="button"
+                    className="btn btn-accent btn-sm"
+                    disabled={isSavingPdf}
+                    onClick={handlePrintQuotation}
+                  >
+                    {isSavingPdf ? 'Saving...' : 'Print'}
                   </button>
                 </>
               )}
@@ -1425,22 +1423,19 @@ export default function App() {
                   </button>
                   <button
                     type="button"
-                    className="btn btn-secondary btn-sm"
-                    disabled={isSavingPdf}
-                    onClick={() => saveOfferAndPdfToDb({ downloadAfter: false })}
-                  >
-                    {isSavingPdf ? 'Saving...' : 'Save + PDF DB'}
-                  </button>
-                  <button
-                    type="button"
                     className="btn btn-primary btn-sm"
                     disabled={isSavingPdf}
                     onClick={() => saveOfferAndPdfToDb({ downloadAfter: true })}
                   >
-                    Download 2-Page PDF
+                    {isSavingPdf ? 'Saving...' : 'Download 2-Page PDF'}
                   </button>
-                  <button type="button" className="btn btn-accent btn-sm" onClick={handlePrintOfferLetter}>
-                    Print
+                  <button
+                    type="button"
+                    className="btn btn-accent btn-sm"
+                    disabled={isSavingPdf}
+                    onClick={handlePrintOfferLetter}
+                  >
+                    {isSavingPdf ? 'Saving...' : 'Print'}
                   </button>
                 </>
               )}
@@ -1459,22 +1454,19 @@ export default function App() {
                   </button>
                   <button
                     type="button"
-                    className="btn btn-secondary btn-sm"
-                    disabled={isSavingPdf}
-                    onClick={() => saveOnboardingAndPdfToDb({ downloadAfter: false })}
-                  >
-                    {isSavingPdf ? 'Saving...' : 'Save + PDF DB'}
-                  </button>
-                  <button
-                    type="button"
                     className="btn btn-primary btn-sm"
                     disabled={isSavingPdf}
                     onClick={() => saveOnboardingAndPdfToDb({ downloadAfter: true })}
                   >
-                    Download PDF
+                    {isSavingPdf ? 'Saving...' : 'Download PDF'}
                   </button>
-                  <button type="button" className="btn btn-accent btn-sm" onClick={handlePrintOnboarding}>
-                    Print
+                  <button
+                    type="button"
+                    className="btn btn-accent btn-sm"
+                    disabled={isSavingPdf}
+                    onClick={handlePrintOnboarding}
+                  >
+                    {isSavingPdf ? 'Saving...' : 'Print'}
                   </button>
                 </>
               )}

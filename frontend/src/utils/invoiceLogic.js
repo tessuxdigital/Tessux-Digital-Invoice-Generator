@@ -184,9 +184,9 @@ export const SERVICE_DOMAINS = {
       {
         title: 'Audio-Visual (AV) Technical Setup, Sound & Lighting',
         desc: 'Professional sound system, wireless lapel/handheld mics, stage lighting truss, LED backdrop display & live audio engineer',
-        unitType: 'days',
-        qty: 2,
-        rate: 65000,
+        unitType: 'none',
+        qty: 1,
+        rate: 130000,
         sac: '998596'
       },
       {
