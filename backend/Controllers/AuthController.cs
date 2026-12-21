@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using TessuxInvoice.Api.Data;
 using TessuxInvoice.Api.Dtos;
+using TessuxInvoice.Api.Models;
 using TessuxInvoice.Api.Services;
 
 namespace TessuxInvoice.Api.Controllers;
@@ -21,23 +22,68 @@ public class AuthController : ControllerBase
         _jwt = jwt;
     }
 
+    [HttpGet("setup-status")]
+    [AllowAnonymous]
+    public async Task<ActionResult<SetupStatusResponse>> SetupStatus()
+    {
+        var hasUser = await _db.Users.AnyAsync();
+        return Ok(new SetupStatusResponse(!hasUser));
+    }
+
+    [HttpPost("setup")]
+    [AllowAnonymous]
+    public async Task<ActionResult<LoginResponse>> Setup([FromBody] SetupRequest req)
+    {
+        if (await _db.Users.AnyAsync())
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new
+            {
+                message = "One-time setup has already been completed. Please sign in with your username and password."
+            });
+        }
+
+        var username = (req.Username ?? string.Empty).Trim();
+        var password = (req.Password ?? string.Empty).Trim();
+
+        if (username.Length < 3)
+            return BadRequest(new { message = "Username must be at least 3 characters." });
+
+        if (password.Length < 6)
+            return BadRequest(new { message = "Password must be at least 6 characters." });
+
+        var user = new AppUser
+        {
+            Username = username,
+            PasswordHash = PasswordHasher.Hash(password),
+            AutoLockMinutes = 30
+        };
+
+        _db.Users.Add(user);
+        await _db.SaveChangesAsync();
+
+        var (token, expiresAt) = _jwt.CreateToken(user, req.Remember);
+        return Ok(new LoginResponse(token, expiresAt, user.Username, user.AutoLockMinutes));
+    }
+
     [HttpPost("login")]
     [AllowAnonymous]
     public async Task<ActionResult<LoginResponse>> Login([FromBody] LoginRequest req)
     {
-        var username = string.IsNullOrWhiteSpace(req.Username)
-            ? "admin"
-            : req.Username.Trim().ToLowerInvariant();
+        if (!await _db.Users.AnyAsync())
+        {
+            return BadRequest(new { message = "No admin account configured yet. Complete one-time setup first." });
+        }
+
+        var username = (req.Username ?? string.Empty).Trim().ToLowerInvariant();
         var password = (req.Password ?? string.Empty).Trim();
 
-        if (string.IsNullOrEmpty(password))
-            return BadRequest(new { message = "Admin password is required." });
+        if (string.IsNullOrEmpty(username) || string.IsNullOrEmpty(password))
+            return BadRequest(new { message = "Both username and password are required." });
 
-        var user = await _db.Users.FirstOrDefaultAsync(u => u.Username.ToLower() == username)
-                   ?? await _db.Users.FirstOrDefaultAsync();
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Username.ToLower() == username);
         if (user == null || !PasswordHasher.Verify(password, user.PasswordHash))
         {
-            return Unauthorized(new { message = "Incorrect admin password." });
+            return Unauthorized(new { message = "Invalid username or password." });
         }
 
         var (token, expiresAt) = _jwt.CreateToken(user, req.Remember);
@@ -80,15 +126,18 @@ public class AuthController : ControllerBase
             if (string.IsNullOrWhiteSpace(req.CurrentPassword) || !PasswordHasher.Verify(req.CurrentPassword.Trim(), user.PasswordHash))
                 return BadRequest(new { message = "Current password is incorrect." });
 
-            if (req.NewPassword.Trim().Length < 4)
-                return BadRequest(new { message = "New password must be at least 4 characters." });
+            if (req.NewPassword.Trim().Length < 6)
+                return BadRequest(new { message = "New password must be at least 6 characters." });
 
             user.PasswordHash = PasswordHasher.Hash(req.NewPassword.Trim());
         }
 
         if (!string.IsNullOrWhiteSpace(req.Username))
         {
-            user.Username = req.Username.Trim();
+            var nextUser = req.Username.Trim();
+            if (nextUser.Length < 3)
+                return BadRequest(new { message = "Username must be at least 3 characters." });
+            user.Username = nextUser;
         }
 
         if (req.AutoLockMinutes.HasValue && req.AutoLockMinutes.Value >= 0)

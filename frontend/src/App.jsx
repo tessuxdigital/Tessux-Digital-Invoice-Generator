@@ -276,12 +276,28 @@ export default function App() {
     };
   }, [session]);
 
-  const handleLogin = async (password, remember) => {
-    const res = await api.login(password, remember);
+  const handleCheckSetupStatus = useCallback(() => api.getAuthSetupStatus(), []);
+
+  const handleSetup = async (username, password, remember) => {
+    const res = await api.setupAdmin(username, password, remember);
     saveAuthSession(res, remember);
     setLockReason('');
     setSession({
-      username: res.username || 'admin',
+      username: res.username || username,
+      expiresAt: res.expiresAt,
+      autoLockMinutes: res.autoLockMinutes,
+      remember,
+      mode: res.mode || 'postgres'
+    });
+    showToast('One-time admin account created! Welcome to TessuxBooks.', 'success');
+  };
+
+  const handleLogin = async (username, password, remember) => {
+    const res = await api.login(username, password, remember);
+    saveAuthSession(res, remember);
+    setLockReason('');
+    setSession({
+      username: res.username || username,
       expiresAt: res.expiresAt,
       autoLockMinutes: res.autoLockMinutes,
       remember,
@@ -289,8 +305,8 @@ export default function App() {
     });
     showToast(
       res.mode === 'local'
-        ? 'Unlocked TessuxBooks in Local Admin Mode.'
-        : 'Unlocked TessuxBooks & synced with PostgreSQL.',
+        ? 'Signed in to TessuxBooks (Local Mode).'
+        : 'Signed in to TessuxBooks & synced with PostgreSQL.',
       'success'
     );
   };
@@ -1262,7 +1278,14 @@ export default function App() {
 
   return (
     <>
-      {!session && <LoginOverlay onLogin={handleLogin} reason={lockReason} />}
+      {!session && (
+        <LoginOverlay
+          onCheckSetupStatus={handleCheckSetupStatus}
+          onSetup={handleSetup}
+          onLogin={handleLogin}
+          reason={lockReason}
+        />
+      )}
 
       <div className="dash-shell">
         <Sidebar
@@ -1743,9 +1766,10 @@ export default function App() {
 
           {activeModule === 'security' && (
             <SecurityModule
+              currentUsername={session?.username}
               pgConnected={pgConnected}
               invoiceCount={historyList.length}
-              onboardingCount={onboardingList.length}
+              onboardingCount={onboardingList.length + quotationsList.length + offerLettersList.length}
               autoLockMinutes={session?.autoLockMinutes ?? 30}
               onUpdateCredentials={handleUpdateCredentials}
               onChangeAutoLock={handleChangeAutoLock}

@@ -1,8 +1,10 @@
 import {
   getLocalAutoLockMinutes,
   localStore,
+  needsLocalSetup,
+  setupLocalAdmin,
   updateLocalAdminPassword,
-  verifyLocalAdminPassword
+  verifyLocalAdminCredentials
 } from '../utils/localFallback.js';
 
 const API_BASE = import.meta.env.VITE_API_URL || '';
@@ -67,7 +69,7 @@ async function apiFetch(path, options = {}) {
     headers
   });
 
-  if (res.status === 401 && path !== '/api/auth/login') {
+  if (res.status === 401 && !path.startsWith('/api/auth/')) {
     clearAuthSession();
     window.dispatchEvent(new CustomEvent('tessux:unauthorized'));
     throw new Error('Session expired or unauthorized. Please sign in again.');
@@ -118,27 +120,58 @@ export const api = {
     }
   },
 
-  login: async (password, remember = true) => {
+  getAuthSetupStatus: async () => {
     try {
-      const res = await apiFetch('/api/auth/login', {
+      return await apiFetch('/api/auth/setup-status');
+    } catch {
+      return { needsSetup: needsLocalSetup() };
+    }
+  },
+
+  setupAdmin: async (username, password, remember = true) => {
+    try {
+      const res = await apiFetch('/api/auth/setup', {
         method: 'POST',
-        body: JSON.stringify({ username: 'admin', password, remember })
+        body: JSON.stringify({ username, password, remember })
       });
       return { ...res, mode: 'postgres' };
     } catch (err) {
-      if (err.status === 401 || err.status === 400) {
+      if (err.status && err.status < 500) {
         throw err;
       }
-      const validLocal = await verifyLocalAdminPassword(password);
-      if (!validLocal) {
-        throw new Error('Incorrect local admin password.');
+      const localRes = await setupLocalAdmin({ username, password });
+      const hours = remember ? 24 * 7 : 24;
+      return {
+        token: `local_${Date.now().toString(36)}`,
+        expiresAt: new Date(Date.now() + hours * 3600 * 1000).toISOString(),
+        username: localRes.username,
+        autoLockMinutes: localRes.autoLockMinutes,
+        mode: 'local'
+      };
+    }
+  },
+
+  login: async (username, password, remember = true) => {
+    try {
+      const res = await apiFetch('/api/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ username, password, remember })
+      });
+      return { ...res, mode: 'postgres' };
+    } catch (err) {
+      if (err.status && err.status < 500) {
+        throw err;
+      }
+      const validUsername = await verifyLocalAdminCredentials(username, password);
+      if (!validUsername) {
+        throw new Error('Invalid username or password.');
       }
       const hours = remember ? 24 * 7 : 24;
       const expiresAt = new Date(Date.now() + hours * 3600 * 1000).toISOString();
       return {
         token: `local_${Date.now().toString(36)}`,
         expiresAt,
-        username: 'admin',
+        username: validUsername,
         autoLockMinutes: getLocalAutoLockMinutes(),
         mode: 'local'
       };

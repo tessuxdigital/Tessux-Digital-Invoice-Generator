@@ -35,9 +35,9 @@ export default function QuotationPreview({
         <div className="ob-toolbar-right">
           <div className="template-tabs">
             {[
-              { key: 'navy', label: 'Corporate Navy' },
-              { key: 'obsidian', label: 'Tessux Black' },
-              { key: 'slate', label: 'Minimal Teal' }
+              { key: 'navy', label: 'Navy' },
+              { key: 'obsidian', label: 'Black' },
+              { key: 'slate', label: 'Teal' }
             ].map((t) => (
               <button
                 key={t.key}
@@ -325,33 +325,47 @@ export default function QuotationPreview({
               <div className="ob-section" style={{ marginTop: 10 }}>
                 <h2 className="ob-section-title">03 / Commercial Terms &amp; Approval</h2>
                 {quote.notes && (
-                  <p style={{ fontSize: '7.8pt', color: '#334155', marginBottom: 6 }}>{quote.notes}</p>
+                  <p className="ob-note-text" style={{ marginBottom: 6 }}>
+                    {quote.notes}
+                  </p>
                 )}
                 {quote.terms && (
-                  <div className="ob-clauses" style={{ whiteSpace: 'pre-line', marginBottom: 10 }}>
-                    {quote.terms}
+                  <div className="ob-clauses" style={{ marginBottom: 10 }}>
+                    {quote.terms
+                      .split('\n')
+                      .map((line) => line.trim())
+                      .filter(Boolean)
+                      .map((line, i) => (
+                        <p key={i} style={{ margin: '0 0 3px 0' }}>
+                          {line}
+                        </p>
+                      ))}
                   </div>
                 )}
 
                 <div className="ob-grid-2" style={{ marginTop: 10 }}>
                   <div className="ob-field">
                     <div className="ob-field-label">Prepared &amp; Authorized By</div>
-                    <div className="ob-field-val" style={{ paddingTop: 12 }}>
+                    <div className="ob-field-val" style={{ paddingTop: 14, fontSize: '7.8pt' }}>
                       <strong>{quote.signatoryName}</strong>
                       {quote.signatoryTitle ? ` — ${quote.signatoryTitle}` : ''}
                     </div>
                   </div>
                   <div className="ob-field">
                     <div className="ob-field-label">Client Acceptance Signature &amp; Date</div>
-                    <div className="ob-field-val" style={{ paddingTop: 12 }} />
+                    <div className="ob-field-val" style={{ paddingTop: 14, fontSize: '7.8pt' }} />
                   </div>
                 </div>
               </div>
             </div>
 
             <footer className="ob-footer">
-              <span>{quote.fromName || 'TESSUX DIGITAL PRIVATE LIMITED'} · {[quote.fromEmail, quote.fromPhone].filter(Boolean).join(' · ')}</span>
-              <span>{quote.quoteNumber} • {purposeMeta.label.toUpperCase()}</span>
+              <span className="ob-footer-left">
+                {quote.fromName || 'TESSUX DIGITAL PRIVATE LIMITED'} · {[quote.fromEmail, quote.fromPhone].filter(Boolean).join(' · ')}
+              </span>
+              <span className="ob-footer-right" style={{ whiteSpace: 'nowrap' }}>
+                {quote.quoteNumber} • {purposeMeta.label.toUpperCase()}
+              </span>
             </footer>
           </article>
         </div>

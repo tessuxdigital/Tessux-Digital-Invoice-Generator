@@ -40,13 +40,7 @@ public static class DbInitializer
 
         if (!await db.Users.AnyAsync())
         {
-            db.Users.Add(new AppUser
-            {
-                Username = "admin",
-                PasswordHash = PasswordHasher.Hash("Admin@87454786"),
-                AutoLockMinutes = 30
-            });
-            logger.LogInformation("Seeded default admin user into PostgreSQL.");
+            logger.LogInformation("No users found in PostgreSQL. One-time admin setup is enabled on first visit.");
         }
 
         var existingProfile = await db.CompanyProfiles.FirstOrDefaultAsync();

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 
 export default function SecurityModule({
+  currentUsername,
   pgConnected,
   invoiceCount,
   onboardingCount,
@@ -9,6 +10,7 @@ export default function SecurityModule({
   onChangeAutoLock,
   onLockNow
 }) {
+  const [username, setUsername] = useState(currentUsername || '');
   const [currentPwd, setCurrentPwd] = useState('');
   const [newPwd, setNewPwd] = useState('');
   const [saving, setSaving] = useState(false);
@@ -18,7 +20,7 @@ export default function SecurityModule({
     setSaving(true);
     try {
       await onUpdateCredentials({
-        username: 'admin',
+        username: username.trim() || currentUsername || '',
         currentPassword: currentPwd,
         newPassword: newPwd,
         autoLockMinutes
@@ -35,18 +37,41 @@ export default function SecurityModule({
       <div className="dash-grid-2">
         <form className="dash-module-card" onSubmit={handleSave}>
           <div className="dash-card-head">
-            <h3>Admin Password Settings</h3>
+            <h3>Admin Credentials Settings</h3>
           </div>
           <div className="form-group">
-            <label>Current Admin Password</label>
-            <input type="password" className="input-field" placeholder="••••••••" value={currentPwd} onChange={(e) => setCurrentPwd(e.target.value)} required />
+            <label>Username</label>
+            <input
+              type="text"
+              className="input-field"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              minLength={3}
+              required
+            />
           </div>
           <div className="form-group">
-            <label>New Admin Password</label>
-            <input type="password" className="input-field" placeholder="Minimum 4 characters" value={newPwd} onChange={(e) => setNewPwd(e.target.value)} required />
+            <label>Current Password</label>
+            <input
+              type="password"
+              className="input-field"
+              placeholder="Required when changing password"
+              value={currentPwd}
+              onChange={(e) => setCurrentPwd(e.target.value)}
+            />
+          </div>
+          <div className="form-group">
+            <label>New Password</label>
+            <input
+              type="password"
+              className="input-field"
+              placeholder="Leave blank to keep current password (min 6 chars)"
+              value={newPwd}
+              onChange={(e) => setNewPwd(e.target.value)}
+            />
           </div>
           <button type="submit" className="btn btn-primary btn-sm" style={{ alignSelf: 'flex-start' }} disabled={saving}>
-            {saving ? 'Updating...' : 'Update Admin Password'}
+            {saving ? 'Updating...' : 'Update Credentials'}
           </button>
         </form>
 
@@ -56,9 +81,13 @@ export default function SecurityModule({
           </div>
           <div className="sec-info-card" style={{ margin: 0 }}>
             <div className="sec-info-row">
+              <span style={{ color: 'var(--text-dim)' }}>Signed In As:</span>
+              <span style={{ fontWeight: 700, color: '#0f172a' }}>{currentUsername || '-'}</span>
+            </div>
+            <div className="sec-info-row">
               <span style={{ color: 'var(--text-dim)' }}>Auth Mode:</span>
               <span style={{ color: '#059669', fontWeight: 700 }}>
-                {pgConnected ? '.NET 8 JWT + PostgreSQL' : 'Local Admin Pass + Browser Vault'}
+                {pgConnected ? '.NET 8 JWT + PostgreSQL' : 'Local Admin Auth + Browser Vault'}
               </span>
             </div>
             <div className="sec-info-row">

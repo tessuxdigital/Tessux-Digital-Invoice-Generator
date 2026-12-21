@@ -1,6 +1,10 @@
 namespace TessuxInvoice.Api.Dtos;
 
-public record LoginRequest(string? Username, string Password, bool Remember = true);
+public record SetupStatusResponse(bool NeedsSetup);
+
+public record SetupRequest(string Username, string Password, bool Remember = true);
+
+public record LoginRequest(string Username, string Password, bool Remember = true);
 
 public record LoginResponse(
     string Token,

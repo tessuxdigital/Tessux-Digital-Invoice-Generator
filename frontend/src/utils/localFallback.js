@@ -1,18 +1,22 @@
 import { DEFAULT_PROFILE, computeTotals } from './invoiceLogic.js';
 
-const LOCAL_PASS_HASH_KEY = 'tessux_local_admin_pass_hash_v1';
+const LOCAL_USER_KEY = 'tessux_local_admin_user_v2';
 const LOCAL_AUTOLOCK_KEY = 'tessux_local_autolock_v1';
 const LOCAL_PROFILE_KEY = 'tessux_local_profile_v1';
 const LOCAL_INVOICES_KEY = 'tessux_local_invoices_v1';
 const LOCAL_ONBOARDING_KEY = 'tessux_local_onboarding_v1';
 
-// Precomputed SHA-256 hex of 'Admin@87454786' as default fallback if WebCrypto unavailable
-const DEFAULT_ADMIN_PASS = 'Admin@87454786';
+// Remove any legacy hardcoded default hash key from earlier builds
+try {
+  localStorage.removeItem('tessux_local_admin_pass_hash_v1');
+} catch {
+  // ignore
+}
 
 async function hashPassword(password) {
   const clean = String(password || '').trim();
   if (typeof crypto !== 'undefined' && crypto.subtle && typeof TextEncoder !== 'undefined') {
-    const data = new TextEncoder().encode(`tessux_salt_v1:${clean}`);
+    const data = new TextEncoder().encode(`tessux_salt_v2:${clean}`);
     const digest = await crypto.subtle.digest('SHA-256', data);
     return Array.from(new Uint8Array(digest))
       .map((b) => b.toString(16).padStart(2, '0'))
@@ -21,40 +25,72 @@ async function hashPassword(password) {
   return `plain_fallback:${clean}`;
 }
 
-export async function verifyLocalAdminPassword(password) {
-  const clean = String(password || '').trim();
-  if (!clean) return false;
-
-  const storedHash = localStorage.getItem(LOCAL_PASS_HASH_KEY);
-  if (!storedHash) {
-    // Allow default master password and initialize local hash
-    if (clean === DEFAULT_ADMIN_PASS) {
-      const h = await hashPassword(DEFAULT_ADMIN_PASS);
-      localStorage.setItem(LOCAL_PASS_HASH_KEY, h);
-      return true;
-    }
-    return false;
+function readLocalUser() {
+  try {
+    const raw = localStorage.getItem(LOCAL_USER_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
   }
-
-  const inputHash = await hashPassword(clean);
-  return inputHash === storedHash;
 }
 
-export async function updateLocalAdminPassword({ currentPassword, newPassword, autoLockMinutes }) {
-  if (newPassword) {
-    const ok = await verifyLocalAdminPassword(currentPassword);
-    if (!ok) throw new Error('Current admin password is incorrect.');
-    if (String(newPassword).trim().length < 4) {
-      throw new Error('New password must be at least 4 characters.');
-    }
-    const nextHash = await hashPassword(newPassword);
-    localStorage.setItem(LOCAL_PASS_HASH_KEY, nextHash);
+export function needsLocalSetup() {
+  const u = readLocalUser();
+  return !u || !u.username || !u.passwordHash;
+}
+
+export async function setupLocalAdmin({ username, password }) {
+  if (!needsLocalSetup()) {
+    throw new Error('One-time setup has already been completed. Please sign in with your username and password.');
   }
+  const cleanUser = String(username || '').trim();
+  const cleanPass = String(password || '').trim();
+  if (cleanUser.length < 3) throw new Error('Username must be at least 3 characters.');
+  if (cleanPass.length < 6) throw new Error('Password must be at least 6 characters.');
+
+  const passwordHash = await hashPassword(cleanPass);
+  localStorage.setItem(LOCAL_USER_KEY, JSON.stringify({ username: cleanUser, passwordHash }));
+  return {
+    username: cleanUser,
+    autoLockMinutes: getLocalAutoLockMinutes()
+  };
+}
+
+export async function verifyLocalAdminCredentials(username, password) {
+  const cleanUser = String(username || '').trim().toLowerCase();
+  const cleanPass = String(password || '').trim();
+  if (!cleanUser || !cleanPass) return null;
+
+  const stored = readLocalUser();
+  if (!stored || !stored.username || !stored.passwordHash) return null;
+  if (stored.username.toLowerCase() !== cleanUser) return null;
+
+  const inputHash = await hashPassword(cleanPass);
+  return inputHash === stored.passwordHash ? stored.username : null;
+}
+
+export async function updateLocalAdminPassword({ username, currentPassword, newPassword, autoLockMinutes }) {
+  const stored = readLocalUser();
+  if (!stored) throw new Error('No local admin user exists yet.');
+
+  if (newPassword) {
+    const ok = await verifyLocalAdminCredentials(stored.username, currentPassword);
+    if (!ok) throw new Error('Current password is incorrect.');
+    if (String(newPassword).trim().length < 6) {
+      throw new Error('New password must be at least 6 characters.');
+    }
+    stored.passwordHash = await hashPassword(newPassword);
+  }
+  if (username && String(username).trim().length >= 3) {
+    stored.username = String(username).trim();
+  }
+  localStorage.setItem(LOCAL_USER_KEY, JSON.stringify(stored));
+
   if (typeof autoLockMinutes === 'number' && autoLockMinutes >= 0) {
     localStorage.setItem(LOCAL_AUTOLOCK_KEY, String(autoLockMinutes));
   }
   return {
-    username: 'admin',
+    username: stored.username,
     autoLockMinutes: parseInt(localStorage.getItem(LOCAL_AUTOLOCK_KEY) || '30', 10)
   };
 }

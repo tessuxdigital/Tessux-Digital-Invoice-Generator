@@ -499,17 +499,17 @@ body {
 /* Form Fields & Grids */
 .form-row {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
 .form-row-3 {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
 }
 .form-row-4 {
   display: grid;
-  grid-template-columns: 2fr 1fr 1fr 1fr;
+  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
 
@@ -517,6 +517,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 5px;
+  min-width: 0;
 }
 
 .form-group label {
@@ -538,6 +539,8 @@ body {
 .select-field,
 .textarea-field {
   width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   background: #ffffff;
   border: 1px solid #cbd5e1;
   border-radius: var(--radius-sm);
@@ -866,6 +869,7 @@ select.select-field option {
   display: flex;
   flex-direction: column;
   height: 100%;
+  min-width: 0;
   overflow: hidden;
 }
 
@@ -2865,6 +2869,7 @@ select.select-field option {
 }
 
 .editor-panel {
+  min-width: 0 !important;
   min-height: 0 !important;
   height: 100% !important;
   overflow-y: auto !important;
@@ -3240,11 +3245,12 @@ select.select-field option {
   background: #f8fafc;
 }
 
+.ob-clauses,
 .ob-clauses p {
-  font-size: 8pt;
+  font-size: 7.8pt;
   line-height: 1.48;
   color: #334155;
-  margin: 0 0 8px 0;
+  margin: 0 0 6px 0;
 }
 
 .ob-note-text {
@@ -3943,9 +3949,10 @@ select.select-field option {
   gap: 5px;
   overflow-x: auto;
   max-width: 100%;
+  min-width: 0;
   padding: 2px 0;
   scrollbar-width: thin;
-  flex: 1 1 360px;
+  flex: 1 1 auto;
 }
 
 .ob-step-pill {
@@ -3997,11 +4004,11 @@ select.select-field option {
 /* Improved Studio Responsive Split inside Dashboard */
 @media screen and (min-width: 1025px) and (max-width: 1439px) {
   .dash-sidebar {
-    width: 224px;
+    width: 220px;
   }
 
   .dash-studio-wrap .app-container {
-    grid-template-columns: minmax(320px, 380px) 1fr !important;
+    grid-template-columns: minmax(350px, 410px) minmax(0, 1fr) !important;
   }
 
   .editor-panel {
@@ -4011,7 +4018,7 @@ select.select-field option {
 
 @media screen and (min-width: 1440px) {
   .dash-studio-wrap .app-container {
-    grid-template-columns: 460px 1fr !important;
+    grid-template-columns: 460px minmax(0, 1fr) !important;
   }
 }
 
