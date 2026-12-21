@@ -1,10 +1,44 @@
-version: '3.8'
-
 services:
-  invoice-app:
-    build: .
-    container_name: tessux-invoice-app
+  postgres:
+    image: postgres:16-alpine
+    container_name: tessux-postgres
+    environment:
+      POSTGRES_DB: tessux_invoices
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
     ports:
-      - "3000:3000"
+      - "5432:5432"
+    volumes:
+      - tessux_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d tessux_invoices"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
     restart: unless-stopped
+
+  backend:
+    build: ./backend
+    container_name: tessux-dotnet-api
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=tessux_invoices;Username=postgres;Password=postgres"
+    ports:
+      - "5000:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    container_name: tessux-react-web
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  tessux_pgdata:
 

@@ -1,0 +1,559 @@
+using System.Security.Cryptography;
+using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using TessuxInvoice.Api.Data;
+using TessuxInvoice.Api.Dtos;
+using TessuxInvoice.Api.Models;
+using TessuxInvoice.Api.Services;
+
+namespace TessuxInvoice.Api.Controllers;
+
+[ApiController]
+[Route("api/[controller]")]
+[Authorize]
+public class InvoicesController : ControllerBase
+{
+    private readonly AppDbContext _db;
+
+    public InvoicesController(AppDbContext db)
+    {
+        _db = db;
+    }
+
+    [HttpGet]
+    public async Task<ActionResult<List<InvoiceSummaryDto>>> List(
+        [FromQuery] string? search = null,
+        [FromQuery] string? status = null)
+    {
+        var query = _db.Invoices
+            .AsNoTracking()
+            .Select(i => new InvoiceSummaryDto(
+                i.Id,
+                i.InvoiceNumber,
+                i.Status,
+                i.Currency,
+                i.IssueDate,
+                i.DueDate,
+                i.ClientName,
+                i.ClientCompany,
+                i.ComputedTotal,
+                i.Items.Count,
+                i.UpdatedAt,
+                i.PdfDocument != null,
+                i.PdfDocument != null ? i.PdfDocument.FileName : null,
+                i.PdfDocument != null ? i.PdfDocument.SizeBytes : null,
+                i.PdfDocument != null ? i.PdfDocument.GeneratedAt : null));
+
+        var list = await query
+            .OrderByDescending(i => i.UpdatedAt)
+            .ToListAsync();
+
+        if (!string.IsNullOrWhiteSpace(status) && !status.Equals("all", StringComparison.OrdinalIgnoreCase))
+        {
+            var today = DateTime.UtcNow.ToString("yyyy-MM-dd");
+            list = list.Where(inv =>
+            {
+                var st = (inv.Status ?? "draft").ToLowerInvariant();
+                if (status.Equals("overdue", StringComparison.OrdinalIgnoreCase))
+                {
+                    return st == "overdue" || (st == "pending" && !string.IsNullOrEmpty(inv.DueDate) && string.CompareOrdinal(inv.DueDate, today) < 0);
+                }
+                return st.Equals(status, StringComparison.OrdinalIgnoreCase);
+            }).ToList();
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var q = search.Trim().ToLowerInvariant();
+            list = list.Where(inv =>
+                (inv.InvoiceNumber ?? string.Empty).ToLowerInvariant().Contains(q) ||
+                (inv.ClientName ?? string.Empty).ToLowerInvariant().Contains(q) ||
+                (inv.ClientCompany ?? string.Empty).ToLowerInvariant().Contains(q)).ToList();
+        }
+
+        return Ok(list);
+    }
+
+    [HttpGet("next-number")]
+    public async Task<IActionResult> GetNextNumber()
+    {
+        var numbers = await _db.Invoices.AsNoTracking().Select(i => i.InvoiceNumber).ToListAsync();
+        var next = ComputeNextInvoiceNumber(numbers);
+        return Ok(new { invoiceNumber = next });
+    }
+
+    [HttpGet("{id:guid}")]
+    public async Task<ActionResult<InvoiceDto>> GetById(Guid id)
+    {
+        var inv = await _db.Invoices
+            .AsNoTracking()
+            .Include(i => i.Items.OrderBy(it => it.SortOrder))
+            .Include(i => i.PdfDocument)
+            .FirstOrDefaultAsync(i => i.Id == id);
+
+        if (inv == null) return NotFound();
+        return Ok(MapToDto(inv));
+    }
+
+    [HttpPost]
+    public async Task<ActionResult<InvoiceDto>> CreateOrUpsert([FromBody] UpsertInvoiceRequest req)
+    {
+        Invoice? existing = null;
+        if (req.Id.HasValue && req.Id.Value != Guid.Empty)
+        {
+            existing = await _db.Invoices
+                .Include(i => i.Items)
+                .Include(i => i.PdfDocument)
+                .FirstOrDefaultAsync(i => i.Id == req.Id.Value);
+        }
+
+        if (existing == null && !string.IsNullOrWhiteSpace(req.InvoiceNumber))
+        {
+            existing = await _db.Invoices
+                .Include(i => i.Items)
+                .Include(i => i.PdfDocument)
+                .FirstOrDefaultAsync(i => i.InvoiceNumber == req.InvoiceNumber);
+        }
+
+        if (existing != null)
+        {
+            ApplyRequestToEntity(existing, req);
+            await _db.SaveChangesAsync();
+            return Ok(MapToDto(existing));
+        }
+
+        var entity = new Invoice
+        {
+            Id = req.Id.HasValue && req.Id.Value != Guid.Empty ? req.Id.Value : Guid.NewGuid(),
+            CreatedAt = DateTimeOffset.UtcNow
+        };
+        ApplyRequestToEntity(entity, req);
+        _db.Invoices.Add(entity);
+        await _db.SaveChangesAsync();
+
+        return CreatedAtAction(nameof(GetById), new { id = entity.Id }, MapToDto(entity));
+    }
+
+    [HttpPut("{id:guid}")]
+    public async Task<ActionResult<InvoiceDto>> Update(Guid id, [FromBody] UpsertInvoiceRequest req)
+    {
+        var existing = await _db.Invoices
+            .Include(i => i.Items)
+            .Include(i => i.PdfDocument)
+            .FirstOrDefaultAsync(i => i.Id == id);
+
+        if (existing == null) return NotFound();
+
+        ApplyRequestToEntity(existing, req);
+        await _db.SaveChangesAsync();
+        return Ok(MapToDto(existing));
+    }
+
+    [HttpPatch("{id:guid}/status")]
+    public async Task<IActionResult> UpdateStatus(Guid id, [FromBody] UpdateStatusRequest req)
+    {
+        var inv = await _db.Invoices.FirstOrDefaultAsync(i => i.Id == id);
+        if (inv == null) return NotFound();
+
+        inv.Status = (req.Status ?? "pending").Trim().ToLowerInvariant();
+        inv.UpdatedAt = DateTimeOffset.UtcNow;
+        await _db.SaveChangesAsync();
+
+        return Ok(new { id = inv.Id, status = inv.Status, updatedAt = inv.UpdatedAt });
+    }
+
+    [HttpPost("{id:guid}/clone")]
+    public async Task<ActionResult<InvoiceDto>> Clone(Guid id)
+    {
+        var source = await _db.Invoices
+            .AsNoTracking()
+            .Include(i => i.Items.OrderBy(it => it.SortOrder))
+            .FirstOrDefaultAsync(i => i.Id == id);
+
+        if (source == null) return NotFound();
+
+        var numbers = await _db.Invoices.AsNoTracking().Select(i => i.InvoiceNumber).ToListAsync();
+        var nextNum = ComputeNextInvoiceNumber(numbers);
+        var today = DateTime.UtcNow.ToString("yyyy-MM-dd");
+        var due = DateTime.UtcNow.AddDays(15).ToString("yyyy-MM-dd");
+
+        var clone = new Invoice
+        {
+            Id = Guid.NewGuid(),
+            InvoiceNumber = nextNum,
+            Template = source.Template,
+            Accent = source.Accent,
+            IssueDate = today,
+            DueDate = due,
+            Currency = source.Currency,
+            Status = "draft",
+            FromName = source.FromName,
+            FromTagline = source.FromTagline,
+            FromEmail = source.FromEmail,
+            FromPhone = source.FromPhone,
+            FromWebsite = source.FromWebsite,
+            FromAddress = source.FromAddress,
+            FromCity = source.FromCity,
+            FromState = source.FromState,
+            FromZip = source.FromZip,
+            FromCountry = source.FromCountry,
+            FromGstin = source.FromGstin,
+            FromPan = source.FromPan,
+            FromLogo = source.FromLogo,
+            ClientName = source.ClientName,
+            ClientCompany = source.ClientCompany,
+            ClientEmail = source.ClientEmail,
+            ClientPhone = source.ClientPhone,
+            ClientAddress = source.ClientAddress,
+            ClientCity = source.ClientCity,
+            ClientState = source.ClientState,
+            ClientZip = source.ClientZip,
+            ClientCountry = source.ClientCountry,
+            ClientGstin = source.ClientGstin,
+            PlaceOfSupply = source.PlaceOfSupply,
+            EnableGst = source.EnableGst,
+            EnableSac = source.EnableSac,
+            TaxType = source.TaxType,
+            GstRate = source.GstRate,
+            FlatTaxRate = source.FlatTaxRate,
+            OverallDiscountType = source.OverallDiscountType,
+            OverallDiscountValue = source.OverallDiscountValue,
+            AdditionalFeeLabel = source.AdditionalFeeLabel,
+            Shipping = source.Shipping,
+            RoundOff = source.RoundOff,
+            ComputedTotal = source.ComputedTotal,
+            BankName = source.BankName,
+            AccName = source.AccName,
+            AccNumber = source.AccNumber,
+            GpayPhone = source.GpayPhone,
+            Ifsc = source.Ifsc,
+            Branch = source.Branch,
+            Swift = source.Swift,
+            UpiId = source.UpiId,
+            QrMode = source.QrMode,
+            QrImage = source.QrImage,
+            ShowUpiQr = source.ShowUpiQr,
+            Notes = source.Notes,
+            Terms = source.Terms,
+            SignatoryName = source.SignatoryName,
+            SignatoryTitle = source.SignatoryTitle,
+            SignImage = source.SignImage,
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow,
+            Items = source.Items.Select((it, idx) => new InvoiceItem
+            {
+                Id = Guid.NewGuid(),
+                SortOrder = idx,
+                Title = it.Title,
+                Desc = it.Desc,
+                Sac = it.Sac,
+                UnitType = it.UnitType,
+                Qty = it.Qty,
+                Rate = it.Rate,
+                Discount = it.Discount
+            }).ToList()
+        };
+
+        _db.Invoices.Add(clone);
+        await _db.SaveChangesAsync();
+
+        return Ok(MapToDto(clone));
+    }
+
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> Delete(Guid id)
+    {
+        var inv = await _db.Invoices.FirstOrDefaultAsync(i => i.Id == id);
+        if (inv == null) return NotFound();
+
+        _db.Invoices.Remove(inv);
+        await _db.SaveChangesAsync();
+        return NoContent();
+    }
+
+    [HttpDelete]
+    public async Task<IActionResult> ClearAll()
+    {
+        await _db.Invoices.ExecuteDeleteAsync();
+        return NoContent();
+    }
+
+    // --- PDF BINARY STORAGE IN POSTGRESQL (bytea) ---
+
+    [HttpPost("{id:guid}/pdf")]
+    [RequestSizeLimit(25_000_000)]
+    public async Task<ActionResult<InvoicePdfMetaDto>> UploadPdf(Guid id, IFormFile? file)
+    {
+        var inv = await _db.Invoices
+            .Include(i => i.PdfDocument)
+            .FirstOrDefaultAsync(i => i.Id == id);
+
+        if (inv == null) return NotFound(new { message = "Invoice not found." });
+        if (file == null || file.Length == 0)
+            return BadRequest(new { message = "PDF file is required." });
+
+        using var ms = new MemoryStream();
+        await file.CopyToAsync(ms);
+        var bytes = ms.ToArray();
+
+        // Sanity check PDF header (%PDF)
+        if (bytes.Length < 4 || bytes[0] != 0x25 || bytes[1] != 0x50 || bytes[2] != 0x44 || bytes[3] != 0x46)
+            return BadRequest(new { message = "Uploaded file is not a valid PDF document." });
+
+        var checksum = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+        var safeFileName = string.IsNullOrWhiteSpace(file.FileName)
+            ? $"{SanitizeFileName(inv.InvoiceNumber)}.pdf"
+            : Path.GetFileName(file.FileName);
+
+        if (inv.PdfDocument == null)
+        {
+            inv.PdfDocument = new InvoicePdf
+            {
+                InvoiceId = inv.Id,
+                FileName = safeFileName,
+                ContentType = "application/pdf",
+                PdfBytes = bytes,
+                SizeBytes = bytes.LongLength,
+                Sha256Checksum = checksum,
+                GeneratedAt = DateTimeOffset.UtcNow
+            };
+            _db.InvoicePdfs.Add(inv.PdfDocument);
+        }
+        else
+        {
+            inv.PdfDocument.FileName = safeFileName;
+            inv.PdfDocument.ContentType = "application/pdf";
+            inv.PdfDocument.PdfBytes = bytes;
+            inv.PdfDocument.SizeBytes = bytes.LongLength;
+            inv.PdfDocument.Sha256Checksum = checksum;
+            inv.PdfDocument.GeneratedAt = DateTimeOffset.UtcNow;
+        }
+
+        inv.UpdatedAt = DateTimeOffset.UtcNow;
+        await _db.SaveChangesAsync();
+
+        return Ok(new InvoicePdfMetaDto(
+            true,
+            inv.PdfDocument.FileName,
+            inv.PdfDocument.SizeBytes,
+            inv.PdfDocument.Sha256Checksum,
+            inv.PdfDocument.GeneratedAt));
+    }
+
+    [HttpGet("{id:guid}/pdf")]
+    public async Task<IActionResult> DownloadPdf(Guid id, [FromQuery] bool download = false)
+    {
+        var pdf = await _db.InvoicePdfs
+            .AsNoTracking()
+            .FirstOrDefaultAsync(p => p.InvoiceId == id);
+
+        if (pdf == null || pdf.PdfBytes.Length == 0)
+            return NotFound(new { message = "No PDF saved in database for this invoice yet." });
+
+        if (download)
+        {
+            return File(pdf.PdfBytes, pdf.ContentType, pdf.FileName);
+        }
+
+        Response.Headers.ContentDisposition = $"inline; filename=\"{pdf.FileName}\"";
+        return File(pdf.PdfBytes, pdf.ContentType);
+    }
+
+    [HttpDelete("{id:guid}/pdf")]
+    public async Task<IActionResult> DeletePdf(Guid id)
+    {
+        var pdf = await _db.InvoicePdfs.FirstOrDefaultAsync(p => p.InvoiceId == id);
+        if (pdf == null) return NotFound();
+
+        _db.InvoicePdfs.Remove(pdf);
+        await _db.SaveChangesAsync();
+        return NoContent();
+    }
+
+    // --- MAPPING & HELPERS ---
+
+    public static void ApplyRequestToEntity(Invoice entity, UpsertInvoiceRequest req)
+    {
+        entity.InvoiceNumber = req.InvoiceNumber ?? "TD-2026-001";
+        entity.Template = req.Template ?? "tessux";
+        entity.Accent = req.Accent ?? "black";
+        entity.IssueDate = req.IssueDate ?? string.Empty;
+        entity.DueDate = req.DueDate ?? string.Empty;
+        entity.Currency = req.Currency ?? "INR";
+        entity.Status = req.Status ?? "pending";
+
+        entity.FromName = req.FromName ?? string.Empty;
+        entity.FromTagline = req.FromTagline ?? string.Empty;
+        entity.FromEmail = req.FromEmail ?? string.Empty;
+        entity.FromPhone = req.FromPhone ?? string.Empty;
+        entity.FromWebsite = req.FromWebsite ?? string.Empty;
+        entity.FromAddress = req.FromAddress ?? string.Empty;
+        entity.FromCity = req.FromCity ?? string.Empty;
+        entity.FromState = req.FromState ?? string.Empty;
+        entity.FromZip = req.FromZip ?? string.Empty;
+        entity.FromCountry = req.FromCountry ?? "India";
+        entity.FromGstin = req.FromGstin ?? string.Empty;
+        entity.FromPan = req.FromPan ?? string.Empty;
+        entity.FromLogo = req.FromLogo ?? string.Empty;
+
+        entity.ClientName = req.ClientName ?? string.Empty;
+        entity.ClientCompany = req.ClientCompany ?? string.Empty;
+        entity.ClientEmail = req.ClientEmail ?? string.Empty;
+        entity.ClientPhone = req.ClientPhone ?? string.Empty;
+        entity.ClientAddress = req.ClientAddress ?? string.Empty;
+        entity.ClientCity = req.ClientCity ?? string.Empty;
+        entity.ClientState = req.ClientState ?? string.Empty;
+        entity.ClientZip = req.ClientZip ?? string.Empty;
+        entity.ClientCountry = req.ClientCountry ?? "India";
+        entity.ClientGstin = req.ClientGstin ?? string.Empty;
+        entity.PlaceOfSupply = req.PlaceOfSupply ?? string.Empty;
+
+        entity.EnableGst = req.EnableGst;
+        entity.EnableSac = req.EnableSac;
+        entity.TaxType = req.TaxType ?? "none";
+        entity.GstRate = req.GstRate;
+        entity.FlatTaxRate = req.FlatTaxRate;
+        entity.OverallDiscountType = req.OverallDiscountType ?? "percent";
+        entity.OverallDiscountValue = req.OverallDiscountValue;
+        entity.AdditionalFeeLabel = req.AdditionalFeeLabel ?? string.Empty;
+        entity.Shipping = req.Shipping;
+        entity.RoundOff = req.RoundOff;
+
+        entity.BankName = req.BankName ?? string.Empty;
+        entity.AccName = req.AccName ?? string.Empty;
+        entity.AccNumber = req.AccNumber ?? string.Empty;
+        entity.GpayPhone = req.GpayPhone ?? string.Empty;
+        entity.Ifsc = req.Ifsc ?? string.Empty;
+        entity.Branch = req.Branch ?? string.Empty;
+        entity.Swift = req.Swift ?? string.Empty;
+        entity.UpiId = req.UpiId ?? string.Empty;
+        entity.QrMode = req.QrMode ?? "official";
+        entity.QrImage = req.QrImage ?? string.Empty;
+        entity.ShowUpiQr = req.ShowUpiQr;
+
+        entity.Notes = req.Notes ?? string.Empty;
+        entity.Terms = req.Terms ?? string.Empty;
+        entity.SignatoryName = req.SignatoryName ?? string.Empty;
+        entity.SignatoryTitle = req.SignatoryTitle ?? string.Empty;
+        entity.SignImage = req.SignImage ?? string.Empty;
+
+        entity.Items.Clear();
+        if (req.Items != null)
+        {
+            for (int i = 0; i < req.Items.Count; i++)
+            {
+                var item = req.Items[i];
+                entity.Items.Add(new InvoiceItem
+                {
+                    Id = Guid.NewGuid(),
+                    InvoiceId = entity.Id,
+                    SortOrder = i,
+                    Title = item.Title ?? string.Empty,
+                    Desc = item.Desc ?? string.Empty,
+                    Sac = item.Sac ?? "998313",
+                    UnitType = string.IsNullOrWhiteSpace(item.UnitType) ? "none" : item.UnitType,
+                    Qty = item.Qty <= 0 ? 1 : item.Qty,
+                    Rate = item.Rate,
+                    Discount = item.Discount
+                });
+            }
+        }
+
+        entity.ComputedTotal = InvoiceCalculator.ComputeGrandTotal(entity);
+        entity.UpdatedAt = DateTimeOffset.UtcNow;
+    }
+
+    public static InvoiceDto MapToDto(Invoice inv) => new(
+        inv.Id,
+        inv.InvoiceNumber,
+        inv.Template,
+        inv.Accent,
+        inv.IssueDate,
+        inv.DueDate,
+        inv.Currency,
+        inv.Status,
+        inv.FromName,
+        inv.FromTagline,
+        inv.FromEmail,
+        inv.FromPhone,
+        inv.FromWebsite,
+        inv.FromAddress,
+        inv.FromCity,
+        inv.FromState,
+        inv.FromZip,
+        inv.FromCountry,
+        inv.FromGstin,
+        inv.FromPan,
+        inv.FromLogo,
+        inv.ClientName,
+        inv.ClientCompany,
+        inv.ClientEmail,
+        inv.ClientPhone,
+        inv.ClientAddress,
+        inv.ClientCity,
+        inv.ClientState,
+        inv.ClientZip,
+        inv.ClientCountry,
+        inv.ClientGstin,
+        inv.PlaceOfSupply,
+        inv.EnableGst,
+        inv.EnableSac,
+        inv.TaxType,
+        inv.GstRate,
+        inv.FlatTaxRate,
+        inv.OverallDiscountType,
+        inv.OverallDiscountValue,
+        inv.AdditionalFeeLabel,
+        inv.Shipping,
+        inv.RoundOff,
+        inv.ComputedTotal,
+        inv.BankName,
+        inv.AccName,
+        inv.AccNumber,
+        inv.GpayPhone,
+        inv.Ifsc,
+        inv.Branch,
+        inv.Swift,
+        inv.UpiId,
+        inv.QrMode,
+        inv.QrImage,
+        inv.ShowUpiQr,
+        inv.Notes,
+        inv.Terms,
+        inv.SignatoryName,
+        inv.SignatoryTitle,
+        inv.SignImage,
+        inv.CreatedAt,
+        inv.UpdatedAt,
+        inv.Items.OrderBy(x => x.SortOrder).Select(x => new InvoiceItemDto(
+            x.Id, x.SortOrder, x.Title, x.Desc, x.Sac, x.UnitType, x.Qty, x.Rate, x.Discount)).ToList(),
+        new InvoicePdfMetaDto(
+            inv.PdfDocument != null,
+            inv.PdfDocument?.FileName,
+            inv.PdfDocument?.SizeBytes,
+            inv.PdfDocument?.Sha256Checksum,
+            inv.PdfDocument?.GeneratedAt));
+
+    private static string ComputeNextInvoiceNumber(IEnumerable<string> numbers)
+    {
+        var maxNum = 0;
+        foreach (var num in numbers)
+        {
+            var match = Regex.Match(num ?? string.Empty, @"\d+$");
+            if (match.Success && int.TryParse(match.Value, out var n) && n > maxNum)
+            {
+                maxNum = n;
+            }
+        }
+        return $"TD-{DateTime.UtcNow.Year}-{(maxNum + 1):D3}";
+    }
+
+    private static string SanitizeFileName(string name)
+    {
+        var invalid = Path.GetInvalidFileNameChars();
+        var cleaned = new string((name ?? "invoice").Select(c => invalid.Contains(c) ? '-' : c).ToArray());
+        return string.IsNullOrWhiteSpace(cleaned) ? "invoice" : cleaned;
+    }
+}

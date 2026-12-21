@@ -67,40 +67,39 @@ When opening the Invoice Studio, you can unlock it using the following credentia
 
 ---
 
-## 🚀 How to Run Locally
+## 🚀 Full-Stack Architecture (React + .NET 8 + PostgreSQL + DB PDF Storage)
 
-### Option A: Double-Click (Zero Setup Required)
-Open `D:\invoice-template` and double-click `index.html`. It runs completely offline in any web browser.
+- **`frontend/`**: React 18 + Vite web app with live A4 invoice preview, 4 templates, 5 accent themes, dynamic UPI QR, and high-DPI A4 PDF generation (`html2canvas` + `jspdf`).
+- **`backend/`**: ASP.NET Core (.NET 8) Web API using Entity Framework Core + **Npgsql PostgreSQL**:
+  - `app_users`: JWT + PBKDF2-SHA256 authentication (`admin` / `Admin@87454786`)
+  - `company_profiles`: Agency, Bank, and QR defaults
+  - `invoices` & `invoice_items`: Normalized invoice and deliverable records
+  - `invoice_pdfs`: Binary PDF files stored directly in PostgreSQL (`pdf_bytes BYTEA`, size, SHA-256 checksum) via `POST /api/invoices/{id}/pdf` and `GET /api/invoices/{id}/pdf`
+- **`backend/sql/init.sql`**: PostgreSQL schema reference script (auto-created on API startup via EF Core).
 
-### Option B: Local Node Server
-```bash
-npm start
-# or
-node server.js
-```
-Open [http://localhost:3000](http://localhost:3000) in your browser.
-
----
-
-## 🌐 Step-by-Step Free Hosting Guide
-
-### Method 1: Netlify (Drag & Drop – 30 Seconds)
-1. Go to [app.netlify.com/drop](https://app.netlify.com/drop).
-2. Drag and drop the `D:\invoice-template` folder into the browser window.
-3. You will receive an instant live HTTPS link (e.g. `https://tessux-invoices.netlify.app`).
-
-### Method 2: Vercel (1-Click Deployment)
-1. Push this folder to a GitHub repository:
+### Quick Start (Local Development)
+1. Ensure PostgreSQL is running and update `ConnectionStrings:DefaultConnection` in `backend/appsettings.Development.json` if needed (default: `Host=localhost;Port=5432;Database=tessux_invoices;Username=postgres;Password=postgres`).
+2. Start the .NET 8 API:
    ```bash
-   git add .
-   git commit -m "feat: Agency-focused invoice system"
-   git push -u origin main
+   cd backend
+   dotnet run
    ```
-2. Import the repository in [Vercel](https://vercel.com) and click **Deploy**.
+   API runs at [http://localhost:5000](http://localhost:5000) (Swagger at `/swagger`).
+3. Start the React frontend:
+   ```bash
+   cd frontend
+   npm install
+   npm run dev
+   ```
+   Open [http://localhost:5173](http://localhost:5173).
 
-### Method 3: GitHub Pages
-1. Go to your repository settings on GitHub > **Pages**.
-2. Select **Deploy from branch** (`main` / root `/`) and click **Save**.
+### Quick Start (Docker Compose)
+```bash
+docker compose up --build
+```
+- **Frontend:** [http://localhost:5173](http://localhost:5173)
+- **.NET API:** [http://localhost:5000](http://localhost:5000)
+- **PostgreSQL 16:** `localhost:5432` (db: `tessux_invoices`)
 
 ---
 

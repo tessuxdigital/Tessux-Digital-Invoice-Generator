@@ -2,7 +2,7 @@
  * Lightweight QR Code Generator (Pure JavaScript, Zero Dependencies)
  * Based on QR Code Model 2 algorithm (Kazuhiko Arase / MIT)
  */
-(function(window) {
+const qrHost = {}; (function(window) {
   'use strict';
 
   function QR8bitByte(data) {
@@ -513,5 +513,5 @@
       return '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + ' ' + size + '"><rect width="100%" height="100%" fill="#fff"/><path fill="#000" d="' + d.join(" ") + '"/></svg>';
     }
   };
-})(window);
+})(qrHost); export const QRCodeGenerator = qrHost.QRCodeGenerator; export default qrHost.QRCodeGenerator;
 
