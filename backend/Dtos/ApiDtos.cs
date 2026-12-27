@@ -247,10 +247,10 @@ public record OnboardingDocumentDto(
 
 public record UpsertOnboardingDocumentRequest(
     Guid? Id,
-    string FormType,
-    string FormCode,
-    string Title,
-    string ReferenceNumber,
-    string ClientName,
-    string Status,
-    string PayloadJson);
+    string? FormType,
+    string? FormCode,
+    string? Title,
+    string? ReferenceNumber,
+    string? ClientName,
+    string? Status,
+    string? PayloadJson);

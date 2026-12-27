@@ -74,11 +74,27 @@ builder.Services.AddCors(options =>
     });
 });
 
-builder.Services.AddControllers();
+builder.Services.AddControllers(options =>
+{
+    // Treat empty/omitted strings on DTOs cleanly instead of failing implicit NRT [Required] validation
+    options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
+});
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
 var app = builder.Build();
+
+app.UseExceptionHandler(errorApp =>
+{
+    errorApp.Run(async context =>
+    {
+        context.Response.StatusCode = 500;
+        context.Response.ContentType = "application/json";
+        var feature = context.Features.Get<Microsoft.AspNetCore.Diagnostics.IExceptionHandlerPathFeature>();
+        var msg = feature?.Error?.InnerException?.Message ?? feature?.Error?.Message ?? "Internal server error";
+        await context.Response.WriteAsJsonAsync(new { message = msg });
+    });
+});
 
 // Initialize PostgreSQL schema and seed default profile (retry briefly if DB container is still booting)
 using (var scope = app.Services.CreateScope())

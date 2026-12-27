@@ -430,6 +430,8 @@ export default function App() {
       const totals = computeTotals(invoice);
       const payload = buildApiInvoicePayload(invoice, totals.grandTotal);
       const savedInvoice = await api.saveInvoice(payload);
+      setInvoice(savedInvoice);
+      await refreshHistory();
 
       let pdfMeta = savedInvoice.pdf;
       let generatedBlob = null;
@@ -439,11 +441,11 @@ export default function App() {
         const result = await generateInvoicePdfBlob(paperRef.current, fileName);
         generatedBlob = result.blob;
         pdfMeta = await api.uploadInvoicePdf(savedInvoice.id, generatedBlob, fileName);
+        setInvoice({ ...savedInvoice, pdf: pdfMeta });
+        await refreshHistory();
       }
 
       const merged = { ...savedInvoice, pdf: pdfMeta };
-      setInvoice(merged);
-      await refreshHistory();
       setSaveStatus('saved');
 
       if (downloadAfter && generatedBlob) {

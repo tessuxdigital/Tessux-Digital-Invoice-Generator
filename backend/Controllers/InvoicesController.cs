@@ -374,69 +374,75 @@ public class InvoicesController : ControllerBase
 
     // --- MAPPING & HELPERS ---
 
+    private static string Trunc(string? value, int maxLen, string fallback = "")
+    {
+        var s = string.IsNullOrEmpty(value) ? fallback : value.Trim();
+        return s.Length > maxLen ? s.Substring(0, maxLen) : s;
+    }
+
     public static void ApplyRequestToEntity(Invoice entity, UpsertInvoiceRequest req)
     {
-        entity.InvoiceNumber = req.InvoiceNumber ?? "TD-2026-001";
-        entity.Template = req.Template ?? "tessux";
-        entity.Accent = req.Accent ?? "black";
-        entity.IssueDate = req.IssueDate ?? string.Empty;
-        entity.DueDate = req.DueDate ?? string.Empty;
-        entity.Currency = req.Currency ?? "INR";
-        entity.Status = req.Status ?? "pending";
+        entity.InvoiceNumber = Trunc(req.InvoiceNumber, 80, "TD-2026-001");
+        entity.Template = Trunc(req.Template, 40, "tessux");
+        entity.Accent = Trunc(req.Accent, 40, "black");
+        entity.IssueDate = Trunc(req.IssueDate, 20);
+        entity.DueDate = Trunc(req.DueDate, 20);
+        entity.Currency = Trunc(req.Currency, 10, "INR");
+        entity.Status = Trunc(req.Status, 20, "pending");
 
-        entity.FromName = req.FromName ?? string.Empty;
-        entity.FromTagline = req.FromTagline ?? string.Empty;
-        entity.FromEmail = req.FromEmail ?? string.Empty;
-        entity.FromPhone = req.FromPhone ?? string.Empty;
-        entity.FromWebsite = req.FromWebsite ?? string.Empty;
-        entity.FromAddress = req.FromAddress ?? string.Empty;
-        entity.FromCity = req.FromCity ?? string.Empty;
-        entity.FromState = req.FromState ?? string.Empty;
-        entity.FromZip = req.FromZip ?? string.Empty;
-        entity.FromCountry = req.FromCountry ?? "India";
-        entity.FromGstin = req.FromGstin ?? string.Empty;
-        entity.FromPan = req.FromPan ?? string.Empty;
+        entity.FromName = Trunc(req.FromName, 200);
+        entity.FromTagline = Trunc(req.FromTagline, 300);
+        entity.FromEmail = Trunc(req.FromEmail, 200);
+        entity.FromPhone = Trunc(req.FromPhone, 50);
+        entity.FromWebsite = Trunc(req.FromWebsite, 200);
+        entity.FromAddress = Trunc(req.FromAddress, 300);
+        entity.FromCity = Trunc(req.FromCity, 100);
+        entity.FromState = Trunc(req.FromState, 100);
+        entity.FromZip = Trunc(req.FromZip, 30);
+        entity.FromCountry = Trunc(req.FromCountry, 100, "India");
+        entity.FromGstin = Trunc(req.FromGstin, 50);
+        entity.FromPan = Trunc(req.FromPan, 50);
         entity.FromLogo = req.FromLogo ?? string.Empty;
 
-        entity.ClientName = req.ClientName ?? string.Empty;
-        entity.ClientCompany = req.ClientCompany ?? string.Empty;
-        entity.ClientEmail = req.ClientEmail ?? string.Empty;
-        entity.ClientPhone = req.ClientPhone ?? string.Empty;
-        entity.ClientAddress = req.ClientAddress ?? string.Empty;
-        entity.ClientCity = req.ClientCity ?? string.Empty;
-        entity.ClientState = req.ClientState ?? string.Empty;
-        entity.ClientZip = req.ClientZip ?? string.Empty;
-        entity.ClientCountry = req.ClientCountry ?? "India";
-        entity.ClientGstin = req.ClientGstin ?? string.Empty;
-        entity.PlaceOfSupply = req.PlaceOfSupply ?? string.Empty;
+        entity.ClientName = Trunc(req.ClientName, 150);
+        entity.ClientCompany = Trunc(req.ClientCompany, 200);
+        entity.ClientEmail = Trunc(req.ClientEmail, 200);
+        entity.ClientPhone = Trunc(req.ClientPhone, 50);
+        entity.ClientAddress = Trunc(req.ClientAddress, 300);
+        entity.ClientCity = Trunc(req.ClientCity, 100);
+        entity.ClientState = Trunc(req.ClientState, 100);
+        entity.ClientZip = Trunc(req.ClientZip, 30);
+        entity.ClientCountry = Trunc(req.ClientCountry, 100, "India");
+        entity.ClientGstin = Trunc(req.ClientGstin, 50);
+        entity.PlaceOfSupply = Trunc(req.PlaceOfSupply, 120);
 
         entity.EnableGst = req.EnableGst;
         entity.EnableSac = req.EnableSac;
-        entity.TaxType = req.TaxType ?? "none";
+        entity.TaxType = Trunc(req.TaxType, 30, "none");
         entity.GstRate = req.GstRate;
         entity.FlatTaxRate = req.FlatTaxRate;
-        entity.OverallDiscountType = req.OverallDiscountType ?? "percent";
+        entity.OverallDiscountType = Trunc(req.OverallDiscountType, 20, "percent");
         entity.OverallDiscountValue = req.OverallDiscountValue;
-        entity.AdditionalFeeLabel = req.AdditionalFeeLabel ?? string.Empty;
+        entity.AdditionalFeeLabel = Trunc(req.AdditionalFeeLabel, 150);
         entity.Shipping = req.Shipping;
         entity.RoundOff = req.RoundOff;
 
-        entity.BankName = req.BankName ?? string.Empty;
-        entity.AccName = req.AccName ?? string.Empty;
-        entity.AccNumber = req.AccNumber ?? string.Empty;
-        entity.GpayPhone = req.GpayPhone ?? string.Empty;
-        entity.Ifsc = req.Ifsc ?? string.Empty;
-        entity.Branch = req.Branch ?? string.Empty;
-        entity.Swift = req.Swift ?? string.Empty;
-        entity.UpiId = req.UpiId ?? string.Empty;
-        entity.QrMode = req.QrMode ?? "official";
+        entity.BankName = Trunc(req.BankName, 150);
+        entity.AccName = Trunc(req.AccName, 150);
+        entity.AccNumber = Trunc(req.AccNumber, 80);
+        entity.GpayPhone = Trunc(req.GpayPhone, 40);
+        entity.Ifsc = Trunc(req.Ifsc, 40);
+        entity.Branch = Trunc(req.Branch, 120);
+        entity.Swift = Trunc(req.Swift, 50);
+        entity.UpiId = Trunc(req.UpiId, 100);
+        entity.QrMode = Trunc(req.QrMode, 30, "official");
         entity.QrImage = req.QrImage ?? string.Empty;
         entity.ShowUpiQr = req.ShowUpiQr;
 
         entity.Notes = req.Notes ?? string.Empty;
         entity.Terms = req.Terms ?? string.Empty;
-        entity.SignatoryName = req.SignatoryName ?? string.Empty;
-        entity.SignatoryTitle = req.SignatoryTitle ?? string.Empty;
+        entity.SignatoryName = Trunc(req.SignatoryName, 150);
+        entity.SignatoryTitle = Trunc(req.SignatoryTitle, 150);
         entity.SignImage = req.SignImage ?? string.Empty;
 
         entity.Items.Clear();
@@ -450,10 +456,10 @@ public class InvoicesController : ControllerBase
                     Id = Guid.NewGuid(),
                     InvoiceId = entity.Id,
                     SortOrder = i,
-                    Title = item.Title ?? string.Empty,
+                    Title = Trunc(item.Title, 300),
                     Desc = item.Desc ?? string.Empty,
-                    Sac = item.Sac ?? "998313",
-                    UnitType = string.IsNullOrWhiteSpace(item.UnitType) ? "none" : item.UnitType,
+                    Sac = Trunc(item.Sac, 40, "998313"),
+                    UnitType = Trunc(string.IsNullOrWhiteSpace(item.UnitType) ? "none" : item.UnitType, 30, "none"),
                     Qty = item.Qty <= 0 ? 1 : item.Qty,
                     Rate = item.Rate,
                     Discount = item.Discount

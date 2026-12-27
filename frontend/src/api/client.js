@@ -77,14 +77,24 @@ async function apiFetch(path, options = {}) {
 
   if (!res.ok) {
     let errMsg = `Request failed (${res.status})`;
+    let hasJson = false;
     try {
       const data = await res.json();
-      if (data?.message) errMsg = data.message;
+      hasJson = true;
+      if (data?.message) {
+        errMsg = data.message;
+      } else if (data?.errors && typeof data.errors === 'object') {
+        const flat = Object.values(data.errors).flat().filter(Boolean);
+        if (flat.length > 0) errMsg = flat.join(' ');
+      } else if (data?.title) {
+        errMsg = data.title;
+      }
     } catch {
       // ignore non-json error
     }
     const err = new Error(errMsg);
     err.status = res.status;
+    err.hasJson = hasJson;
     throw err;
   }
 
@@ -137,7 +147,7 @@ export const api = {
       });
       return { ...res, mode: 'postgres' };
     } catch (err) {
-      if (err.status && err.status < 500) {
+      if (err.status && (err.hasJson || (err.status < 500 && err.status !== 404))) {
         throw err;
       }
       const localRes = await setupLocalAdmin({ username, password });
@@ -160,7 +170,7 @@ export const api = {
       });
       return { ...res, mode: 'postgres' };
     } catch (err) {
-      if (err.status && err.status < 500) {
+      if (err.status && (err.hasJson || err.status < 500)) {
         throw err;
       }
       const validUsername = await verifyLocalAdminCredentials(username, password);
