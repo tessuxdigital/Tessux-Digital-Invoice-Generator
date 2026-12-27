@@ -229,7 +229,8 @@ public record OnboardingDocumentSummaryDto(
     bool HasPdf,
     string? PdfFileName,
     long? PdfSizeBytes,
-    DateTimeOffset? PdfGeneratedAt);
+    DateTimeOffset? PdfGeneratedAt,
+    string? PayloadJson = null);
 
 public record OnboardingDocumentDto(
     Guid Id,

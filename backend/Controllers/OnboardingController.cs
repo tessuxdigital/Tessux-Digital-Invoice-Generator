@@ -39,7 +39,8 @@ public class OnboardingController : ControllerBase
                 d.PdfDocument != null,
                 d.PdfDocument != null ? d.PdfDocument.FileName : null,
                 d.PdfDocument != null ? d.PdfDocument.SizeBytes : null,
-                d.PdfDocument != null ? d.PdfDocument.GeneratedAt : null));
+                d.PdfDocument != null ? d.PdfDocument.GeneratedAt : null,
+                d.PayloadJson));
 
         var list = await query
             .OrderByDescending(d => d.UpdatedAt)
@@ -74,6 +75,12 @@ public class OnboardingController : ControllerBase
         return Ok(MapToDto(doc));
     }
 
+    private static string Trunc(string? value, int maxLen, string fallback = "")
+    {
+        var s = string.IsNullOrEmpty(value) ? fallback : value.Trim();
+        return s.Length > maxLen ? s.Substring(0, maxLen) : s;
+    }
+
     [HttpPost]
     public async Task<ActionResult<OnboardingDocumentDto>> Upsert([FromBody] UpsertOnboardingDocumentRequest req)
     {
@@ -87,12 +94,12 @@ public class OnboardingController : ControllerBase
 
         if (existing != null)
         {
-            existing.FormType = req.FormType ?? existing.FormType;
-            existing.FormCode = req.FormCode ?? existing.FormCode;
-            existing.Title = req.Title ?? existing.Title;
-            existing.ReferenceNumber = req.ReferenceNumber ?? string.Empty;
-            existing.ClientName = req.ClientName ?? string.Empty;
-            existing.Status = string.IsNullOrWhiteSpace(req.Status) ? "draft" : req.Status;
+            existing.FormType = Trunc(req.FormType, 50, existing.FormType);
+            existing.FormCode = Trunc(req.FormCode, 20, existing.FormCode);
+            existing.Title = Trunc(req.Title, 150, existing.Title);
+            existing.ReferenceNumber = Trunc(req.ReferenceNumber, 80);
+            existing.ClientName = Trunc(req.ClientName, 200);
+            existing.Status = Trunc(string.IsNullOrWhiteSpace(req.Status) ? "draft" : req.Status, 30, "draft");
             existing.PayloadJson = string.IsNullOrWhiteSpace(req.PayloadJson) ? "{}" : req.PayloadJson;
             existing.UpdatedAt = DateTimeOffset.UtcNow;
 
@@ -103,12 +110,12 @@ public class OnboardingController : ControllerBase
         var entity = new OnboardingDocument
         {
             Id = req.Id.HasValue && req.Id.Value != Guid.Empty ? req.Id.Value : Guid.NewGuid(),
-            FormType = req.FormType ?? "service-agreement",
-            FormCode = req.FormCode ?? "01",
-            Title = req.Title ?? "Service Agreement",
-            ReferenceNumber = req.ReferenceNumber ?? string.Empty,
-            ClientName = req.ClientName ?? string.Empty,
-            Status = string.IsNullOrWhiteSpace(req.Status) ? "draft" : req.Status,
+            FormType = Trunc(req.FormType, 50, "service-agreement"),
+            FormCode = Trunc(req.FormCode, 20, "01"),
+            Title = Trunc(req.Title, 150, "Service Agreement"),
+            ReferenceNumber = Trunc(req.ReferenceNumber, 80),
+            ClientName = Trunc(req.ClientName, 200),
+            Status = Trunc(string.IsNullOrWhiteSpace(req.Status) ? "draft" : req.Status, 30, "draft"),
             PayloadJson = string.IsNullOrWhiteSpace(req.PayloadJson) ? "{}" : req.PayloadJson,
             CreatedAt = DateTimeOffset.UtcNow,
             UpdatedAt = DateTimeOffset.UtcNow

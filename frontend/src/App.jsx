@@ -170,9 +170,14 @@ export default function App() {
     try {
       const list = await api.listOnboardingDocs();
       const all = list || [];
-      setOnboardingList(all.filter((d) => d.formType !== 'general-quotation' && d.formType !== 'offer-letter'));
-      setQuotationsList(all.filter((d) => d.formType === 'general-quotation'));
-      setOfferLettersList(all.filter((d) => d.formType === 'offer-letter'));
+      setOnboardingList(
+        all.filter((d) => {
+          const ft = (d.formType || '').toLowerCase();
+          return ft !== 'general-quotation' && ft !== 'offer-letter';
+        })
+      );
+      setQuotationsList(all.filter((d) => (d.formType || '').toLowerCase() === 'general-quotation'));
+      setOfferLettersList(all.filter((d) => (d.formType || '').toLowerCase() === 'offer-letter'));
     } catch (err) {
       console.warn('Could not load onboarding docs:', err);
     } finally {
@@ -191,7 +196,7 @@ export default function App() {
       let mergedProfile = { ...DEFAULT_PROFILE, ...(prof || {}) };
       if (mergedProfile.name === 'TESSUX DIGITAL' && mergedProfile.address === 'Plot 42, Digital Park, Cyber Hills') {
         mergedProfile = { ...DEFAULT_PROFILE };
-        api.updateProfile(mergedProfile).catch(() => {});
+        api.updateProfile(mergedProfile).catch(() => { });
       }
       if (!mergedProfile.logo) mergedProfile.logo = '/assets/tessux-logo.jpg';
       if (!mergedProfile.qrImage) mergedProfile.qrImage = '/assets/payment-qr.png';
@@ -204,6 +209,33 @@ export default function App() {
       );
       setCommonQuote((prev) => (prev.id ? prev : createBlankCommonQuotation(mergedProfile, prev.quoteNumber)));
       setOfferLetter((prev) => (prev.id ? prev : createBlankOfferLetter(mergedProfile, prev.offerCategory || 'internship')));
+
+      // Migrate any locally stranded quotations/offers/onboarding docs into PostgreSQL if connected
+      if (h?.postgresConnected) {
+        try {
+          const localRaw = localStorage.getItem('tessux_local_onboarding_v1');
+          const localDocs = localRaw ? JSON.parse(localRaw) : [];
+          if (Array.isArray(localDocs) && localDocs.length > 0) {
+            for (const item of localDocs) {
+              await api.saveOnboardingDoc({
+                id: null,
+                formType: item.formType,
+                formCode: item.formCode,
+                title: item.title,
+                referenceNumber: item.referenceNumber,
+                clientName: item.clientName,
+                status: item.status || 'draft',
+                payloadJson: item.payloadJson || '{}'
+              });
+            }
+            localStorage.removeItem('tessux_local_onboarding_v1');
+            showToast(`Synced ${localDocs.length} locally saved document(s) to PostgreSQL!`, 'success');
+          }
+        } catch {
+          // ignore if sync fails; will retry next login
+        }
+      }
+
       await Promise.all([refreshHistory(), refreshOnboardingHistory()]);
     } catch (err) {
       showToast(err.message || 'Failed to sync with backend.', 'error');
@@ -246,7 +278,17 @@ export default function App() {
     ) {
       setTimeout(autoFitPreview, 80);
     }
-  }, [activeModule, autoFitPreview]);
+    if (session) {
+      if (activeModule === 'quotation-vault' || activeModule === 'offer-vault' || activeModule === 'onboarding-vault') {
+        refreshOnboardingHistory();
+      } else if (activeModule === 'invoices-vault') {
+        refreshHistory();
+      } else if (activeModule === 'dashboard') {
+        refreshHistory();
+        refreshOnboardingHistory();
+      }
+    }
+  }, [activeModule, autoFitPreview, session, refreshHistory, refreshOnboardingHistory]);
 
   // Inactivity Auto-Lock
   useEffect(() => {
@@ -750,16 +792,19 @@ export default function App() {
       const parsedPayload = JSON.parse(savedDoc.payloadJson || '{}');
       const fileName = `${savedDoc.formType}-${(savedDoc.referenceNumber || savedDoc.formCode).replace(/[^a-zA-Z0-9_-]/g, '-')}.pdf`;
 
+      setOnboardingDoc({ ...parsedPayload, id: savedDoc.id, pdf: savedDoc.pdf });
+      await refreshOnboardingHistory();
+
       let pdfMeta = savedDoc.pdf;
       let generatedBlob = null;
       if (onboardingPaperRef.current) {
         const result = await generateInvoicePdfBlob(onboardingPaperRef.current, fileName);
         generatedBlob = result.blob;
         pdfMeta = await api.uploadOnboardingPdf(savedDoc.id, generatedBlob, fileName);
+        setOnboardingDoc({ ...parsedPayload, id: savedDoc.id, pdf: pdfMeta });
+        await refreshOnboardingHistory();
       }
 
-      setOnboardingDoc({ ...parsedPayload, id: savedDoc.id, pdf: pdfMeta });
-      await refreshOnboardingHistory();
       setSaveStatus('saved');
 
       if (downloadAfter && generatedBlob) {
@@ -944,16 +989,19 @@ export default function App() {
       const parsedPayload = JSON.parse(savedDoc.payloadJson || '{}');
       const fileName = `Quotation-${(savedDoc.referenceNumber || 'TD-QT').replace(/[^a-zA-Z0-9_-]/g, '-')}.pdf`;
 
+      setCommonQuote({ ...parsedPayload, id: savedDoc.id, pdf: savedDoc.pdf });
+      await refreshOnboardingHistory();
+
       let pdfMeta = savedDoc.pdf;
       let generatedBlob = null;
       if (quotationPaperRef.current) {
         const result = await generateInvoicePdfBlob(quotationPaperRef.current, fileName);
         generatedBlob = result.blob;
         pdfMeta = await api.uploadOnboardingPdf(savedDoc.id, generatedBlob, fileName);
+        setCommonQuote({ ...parsedPayload, id: savedDoc.id, pdf: pdfMeta });
+        await refreshOnboardingHistory();
       }
 
-      setCommonQuote({ ...parsedPayload, id: savedDoc.id, pdf: pdfMeta });
-      await refreshOnboardingHistory();
       setSaveStatus('saved');
 
       if (downloadAfter && generatedBlob) {
@@ -1183,16 +1231,19 @@ export default function App() {
       const safeName = (savedDoc.clientName || savedDoc.referenceNumber || 'Offer-Letter').replace(/[^a-zA-Z0-9_-]/g, '-');
       const fileName = `Offer-Letter-${safeName}.pdf`;
 
+      setOfferLetter({ ...parsedPayload, id: savedDoc.id, pdf: savedDoc.pdf });
+      await refreshOnboardingHistory();
+
       let pdfMeta = savedDoc.pdf;
       let generatedBlob = null;
       if (offerPage1Ref.current) {
         const result = await generateMultiPagePdfBlob([offerPage1Ref.current, offerPage2Ref.current], fileName);
         generatedBlob = result.blob;
         pdfMeta = await api.uploadOnboardingPdf(savedDoc.id, generatedBlob, fileName);
+        setOfferLetter({ ...parsedPayload, id: savedDoc.id, pdf: pdfMeta });
+        await refreshOnboardingHistory();
       }
 
-      setOfferLetter({ ...parsedPayload, id: savedDoc.id, pdf: pdfMeta });
-      await refreshOnboardingHistory();
       setSaveStatus('saved');
 
       if (downloadAfter && generatedBlob) {

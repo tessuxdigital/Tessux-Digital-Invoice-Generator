@@ -80,18 +80,26 @@ builder.Services.AddSwaggerGen();
 
 var app = builder.Build();
 
-// Initialize PostgreSQL schema and seed default admin & agency profile
+// Initialize PostgreSQL schema and seed default profile (retry briefly if DB container is still booting)
 using (var scope = app.Services.CreateScope())
 {
     var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    try
+    for (var attempt = 1; attempt <= 6; attempt++)
     {
-        await DbInitializer.InitializeAsync(db, logger);
-    }
-    catch (Exception ex)
-    {
-        logger.LogWarning(ex, "PostgreSQL initialization failed on startup. Verify your PostgreSQL server and DefaultConnection string.");
+        try
+        {
+            await DbInitializer.InitializeAsync(db, logger);
+            break;
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "PostgreSQL initialization attempt {Attempt}/6 failed.", attempt);
+            if (attempt < 6)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(2));
+            }
+        }
     }
 }
 

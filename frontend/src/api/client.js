@@ -103,7 +103,8 @@ async function withLocalFallback(remoteFn, localFn) {
   try {
     return await remoteFn();
   } catch (err) {
-    if (!err.status || err.status >= 500) {
+    // Only fall back to browser vault on genuine network failure (never hide HTTP 4xx/5xx server errors)
+    if (!err.status) {
       return localFn();
     }
     throw err;
