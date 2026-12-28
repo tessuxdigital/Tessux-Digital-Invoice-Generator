@@ -10,8 +10,12 @@ public static class DbInitializer
     {
         await db.Database.EnsureCreatedAsync();
 
-        // Ensure ALL core tables exist even when upgrading a partial or pre-existing PostgreSQL database
-        await db.Database.ExecuteSqlRawAsync(@"
+        // Ensure ALL core tables exist even when upgrading a partial or pre-existing PostgreSQL database.
+        // Execute via ADO.NET DbCommand directly so EF Core's ExecuteSqlRaw string.Format never chokes on '{}' JSON defaults.
+        await db.Database.OpenConnectionAsync();
+        await using (var cmd = db.Database.GetDbConnection().CreateCommand())
+        {
+            cmd.CommandText = @"
             CREATE TABLE IF NOT EXISTS app_users (
                 id UUID PRIMARY KEY,
                 username VARCHAR(100) NOT NULL UNIQUE,
@@ -164,7 +168,9 @@ public static class DbInitializer
             CREATE INDEX IF NOT EXISTS ix_invoice_items_invoice_id_sort_order ON invoice_items(invoice_id, sort_order);
             CREATE INDEX IF NOT EXISTS ix_onboarding_documents_form_type ON onboarding_documents(form_type);
             CREATE INDEX IF NOT EXISTS ix_onboarding_documents_updated_at ON onboarding_documents(updated_at DESC);
-        ");
+            ";
+            await cmd.ExecuteNonQueryAsync();
+        }
 
         if (!await db.Users.AnyAsync())
         {

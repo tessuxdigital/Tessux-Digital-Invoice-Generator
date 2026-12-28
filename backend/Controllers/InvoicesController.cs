@@ -27,9 +27,11 @@ public class InvoicesController : ControllerBase
         [FromQuery] string? search = null,
         [FromQuery] string? status = null)
     {
-        var query = _db.Invoices
+        var rows = await _db.Invoices
             .AsNoTracking()
-            .Select(i => new InvoiceSummaryDto(
+            .OrderByDescending(i => i.UpdatedAt)
+            .Select(i => new
+            {
                 i.Id,
                 i.InvoiceNumber,
                 i.Status,
@@ -39,16 +41,31 @@ public class InvoicesController : ControllerBase
                 i.ClientName,
                 i.ClientCompany,
                 i.ComputedTotal,
-                i.Items.Count,
+                ItemCount = i.Items.Count,
                 i.UpdatedAt,
-                i.PdfDocument != null,
-                i.PdfDocument != null ? i.PdfDocument.FileName : null,
-                i.PdfDocument != null ? i.PdfDocument.SizeBytes : null,
-                i.PdfDocument != null ? i.PdfDocument.GeneratedAt : null));
-
-        var list = await query
-            .OrderByDescending(i => i.UpdatedAt)
+                HasPdf = i.PdfDocument != null,
+                PdfFileName = i.PdfDocument != null ? i.PdfDocument.FileName : null,
+                PdfSizeBytes = i.PdfDocument != null ? (long?)i.PdfDocument.SizeBytes : null,
+                PdfGeneratedAt = i.PdfDocument != null ? (DateTimeOffset?)i.PdfDocument.GeneratedAt : null
+            })
             .ToListAsync();
+
+        var list = rows.Select(r => new InvoiceSummaryDto(
+            r.Id,
+            r.InvoiceNumber,
+            r.Status,
+            r.Currency,
+            r.IssueDate,
+            r.DueDate,
+            r.ClientName,
+            r.ClientCompany,
+            r.ComputedTotal,
+            r.ItemCount,
+            r.UpdatedAt,
+            r.HasPdf,
+            r.PdfFileName,
+            r.PdfSizeBytes,
+            r.PdfGeneratedAt)).ToList();
 
         if (!string.IsNullOrWhiteSpace(status) && !status.Equals("all", StringComparison.OrdinalIgnoreCase))
         {

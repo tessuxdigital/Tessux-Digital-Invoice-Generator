@@ -25,9 +25,11 @@ public class OnboardingController : ControllerBase
         [FromQuery] string? formType = null,
         [FromQuery] string? search = null)
     {
-        var query = _db.OnboardingDocuments
+        var rows = await _db.OnboardingDocuments
             .AsNoTracking()
-            .Select(d => new OnboardingDocumentSummaryDto(
+            .OrderByDescending(d => d.UpdatedAt)
+            .Select(d => new
+            {
                 d.Id,
                 d.FormType,
                 d.FormCode,
@@ -36,15 +38,28 @@ public class OnboardingController : ControllerBase
                 d.ClientName,
                 d.Status,
                 d.UpdatedAt,
-                d.PdfDocument != null,
-                d.PdfDocument != null ? d.PdfDocument.FileName : null,
-                d.PdfDocument != null ? d.PdfDocument.SizeBytes : null,
-                d.PdfDocument != null ? d.PdfDocument.GeneratedAt : null,
-                d.PayloadJson));
-
-        var list = await query
-            .OrderByDescending(d => d.UpdatedAt)
+                HasPdf = d.PdfDocument != null,
+                PdfFileName = d.PdfDocument != null ? d.PdfDocument.FileName : null,
+                PdfSizeBytes = d.PdfDocument != null ? (long?)d.PdfDocument.SizeBytes : null,
+                PdfGeneratedAt = d.PdfDocument != null ? (DateTimeOffset?)d.PdfDocument.GeneratedAt : null,
+                d.PayloadJson
+            })
             .ToListAsync();
+
+        var list = rows.Select(r => new OnboardingDocumentSummaryDto(
+            r.Id,
+            r.FormType,
+            r.FormCode,
+            r.Title,
+            r.ReferenceNumber,
+            r.ClientName,
+            r.Status,
+            r.UpdatedAt,
+            r.HasPdf,
+            r.PdfFileName,
+            r.PdfSizeBytes,
+            r.PdfGeneratedAt,
+            r.PayloadJson)).ToList();
 
         if (!string.IsNullOrWhiteSpace(formType) && !formType.Equals("all", StringComparison.OrdinalIgnoreCase))
         {

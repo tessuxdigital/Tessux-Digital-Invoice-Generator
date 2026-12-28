@@ -160,10 +160,11 @@ export default function App() {
       setHistoryList(list || []);
     } catch (err) {
       console.warn('Could not load invoices:', err);
+      showToast(`Could not load invoices: ${err.message}`, 'error');
     } finally {
       setLoadingHistory(false);
     }
-  }, []);
+  }, [showToast]);
 
   const refreshOnboardingHistory = useCallback(async () => {
     setLoadingOnboarding(true);
@@ -180,10 +181,11 @@ export default function App() {
       setOfferLettersList(all.filter((d) => (d.formType || '').toLowerCase() === 'offer-letter'));
     } catch (err) {
       console.warn('Could not load onboarding docs:', err);
+      showToast(`Could not load vault docs: ${err.message}`, 'error');
     } finally {
       setLoadingOnboarding(false);
     }
-  }, []);
+  }, [showToast]);
 
   const bootstrapAuthenticated = useCallback(async () => {
     try {
